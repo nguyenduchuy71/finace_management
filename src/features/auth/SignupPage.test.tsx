@@ -94,7 +94,7 @@ describe('SignupPage — gửi signUp', () => {
         emailRedirectTo: `${window.location.origin}/settings`,
       },
     })
-    expect(PRIVACY_POLICY_VERSION).toBe('2026-11')
+    expect(PRIVACY_POLICY_VERSION).toBe('2026-12')
   })
 
   it('không có session (bật xác nhận email) -> màn "kiểm tra email" với địa chỉ đã nhập', async () => {

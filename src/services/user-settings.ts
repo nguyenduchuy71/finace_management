@@ -8,22 +8,34 @@ interface UserSettingsRow {
   privacy_consent_at: string | null
   privacy_policy_version: string | null
   suspended_at: string | null
+  ai_classify_enabled: boolean
+  ai_autowrite_enabled: boolean
+  ai_consent_at: string | null
+}
+
+const SETTINGS_COLUMNS =
+  'owner_names, privacy_consent_at, privacy_policy_version, suspended_at, ai_classify_enabled, ai_autowrite_enabled, ai_consent_at'
+
+function mapSettings(row: UserSettingsRow): UserSettings {
+  return UserSettingsSchema.parse({
+    ownerNames: row.owner_names ?? [],
+    privacyConsentAt: toISOOrNull(row.privacy_consent_at),
+    privacyPolicyVersion: row.privacy_policy_version,
+    suspendedAt: toISOOrNull(row.suspended_at),
+    aiClassifyEnabled: row.ai_classify_enabled,
+    aiAutowriteEnabled: row.ai_autowrite_enabled,
+    aiConsentAt: toISOOrNull(row.ai_consent_at),
+  })
 }
 
 /** Dòng do trigger đăng ký tạo sẵn; RLS chỉ trả dòng của chính user. */
 export async function getUserSettings(): Promise<UserSettings> {
   const { data, error } = await supabase
     .from('user_settings')
-    .select('owner_names, privacy_consent_at, privacy_policy_version, suspended_at')
+    .select(SETTINGS_COLUMNS)
     .single()
   if (error) throw toApiError(error)
-  const row = data as UserSettingsRow
-  return UserSettingsSchema.parse({
-    ownerNames: row.owner_names ?? [],
-    privacyConsentAt: toISOOrNull(row.privacy_consent_at),
-    privacyPolicyVersion: row.privacy_policy_version,
-    suspendedAt: toISOOrNull(row.suspended_at),
-  })
+  return mapSettings(data as UserSettingsRow)
 }
 
 /**
@@ -50,4 +62,18 @@ export async function updateOwnerNames(names: string[]): Promise<string[]> {
     .single()
   if (error) throw toApiError(error, { '23514': 'Tối đa 10 tên chủ tài khoản.' })
   return (data as { owner_names: string[] }).owner_names
+}
+
+/**
+ * Bật/tắt AI phân loại hộp tin. Chỉ gửi 2 cờ (DB chỉ grant update 2 cột này; `ai_consent_at` do trigger đặt,
+ * tắt cờ cha trigger tự tắt cờ con) rồi trả bản ghi đọc lại để UI thấy đúng trạng thái cuối.
+ */
+export async function updateAiPreferences(prefs: { classify: boolean; autowrite: boolean }): Promise<UserSettings> {
+  const { data, error } = await supabase
+    .from('user_settings')
+    .update({ ai_classify_enabled: prefs.classify, ai_autowrite_enabled: prefs.autowrite })
+    .select(SETTINGS_COLUMNS)
+    .single()
+  if (error) throw toApiError(error, { '23514': 'Bật AI phân loại trước khi cho phép tự ghi.' })
+  return mapSettings(data as UserSettingsRow)
 }
