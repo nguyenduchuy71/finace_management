@@ -5,8 +5,9 @@ name: CI
 # Git Integration của Vercel đã TẮT (`git.deploymentEnabled` trong vercel.json): trước đây
 # Vercel tự deploy ngay khi push, song song với CI — code vỡ test vẫn lên production.
 # Giờ deploy là job `deploy` chạy SAU `verify` (needs) bằng Vercel CLI:
-#   - push vào main  -> deploy PRODUCTION
-#   - pull request   -> deploy PREVIEW (bỏ qua PR từ fork: không đọc được secrets)
+#   - push vào main (= merge PR) -> deploy PRODUCTION
+#   - pull request              -> CHỈ kiểm tra (verify), KHÔNG deploy preview
+# Push thẳng vào main không qua PR cũng deploy (GitHub không phân biệt ở sự kiện push) — bật branch protection cho main.
 #
 # Secrets cần có (Settings > Secrets and variables > Actions > Secrets):
 #   VERCEL_TOKEN       — vercel.com/account/tokens
@@ -85,26 +86,24 @@ jobs:
           deno test --allow-all . ../admin ../_shared ../resolve-unparsed ../ai-worker
 
   deploy:
-    name: Deploy Vercel (${{ github.event_name == 'push' && 'production' || 'preview' }})
+    name: Deploy Vercel (production)
     needs: verify
-    # Fork PR không có secrets -> bỏ qua thay vì fail.
-    if: >-
-      github.event_name == 'push' ||
-      github.event.pull_request.head.repo.full_name == github.repository
+    # Chỉ deploy khi code vào main (merge PR). PR chỉ chạy verify.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Không huỷ giữa chừng một lần deploy; các lần deploy cùng môi trường chạy lần lượt.
     concurrency:
-      group: deploy-${{ github.event_name == 'push' && 'production' || github.ref }}
+      group: deploy-production
       cancel-in-progress: false
     environment:
-      name: ${{ github.event_name == 'push' && 'production' || 'preview' }}
+      name: production
       url: ${{ steps.deploy.outputs.url }}
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-      VERCEL_ENV: ${{ github.event_name == 'push' && 'production' || 'preview' }}
+      VERCEL_ENV: production
 
     steps:
       - name: Checkout
@@ -128,7 +127,7 @@ jobs:
       - name: Deploy
         id: deploy
         run: |
-          args=(); [ "$VERCEL_ENV" = production ] && args+=(--prod)
+          args=(--prod)
           # Vercel build từ source với Environment Variables của nó (đọc được biến Sensitive).
           # vite.config.ts làm build FAIL nếu VITE_SUPABASE_URL không phải URL hợp lệ -> không deploy bản trắng trang.
           url=$(vercel deploy "${args[@]}" --token="$VERCEL_TOKEN")
