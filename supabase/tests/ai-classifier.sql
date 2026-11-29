@@ -53,8 +53,18 @@ create or replace function t.cn(j jsonb) returns text language sql as $$ select 
 -- id rút gọn (2 ký tự cuối) của các tin theo thứ tự trả về.
 create or replace function t.cids(j jsonb) returns text language sql as $$
   select coalesce(string_agg(right(m->>'id', 2), ',' order by o), '') from jsonb_array_elements(j->'messages') with ordinality x(m, o) $$;
+-- Job sống chứa tin (dùng lại nếu có, không thì tạo) — ai_resolve_unparsed đòi lease (migration 20261129120000).
+create or replace function t.job(msg uuid) returns uuid language plpgsql as $$
+declare j uuid;
+begin
+  select id into j from ai_classify_jobs where status = 'in_progress' and expires_at > now() and msg = any (message_ids) limit 1;
+  if j is null then
+    insert into ai_classify_jobs(message_ids, msg_count, night, expires_at) values (array[msg], 1, current_date, now() + interval '30 minutes') returning id into j;
+  end if;
+  return j;
+end $$;
 create or replace function t.airs(uid uuid, msg uuid, kind text, tx text default null) returns text language sql as $$
-  select t.state('service_role', null, format($q$select ai_resolve_unparsed(%L, %L, %L, %L::jsonb)$q$, uid, msg, kind, tx)) $$;
+  select t.state('service_role', null, format($q$select ai_resolve_unparsed(%L, %L, %L, %L::jsonb, %L)$q$, uid, msg, kind, tx, t.job(msg))) $$;
 create or replace function t.undo(uid uuid, tx uuid, days int default 7) returns text language plpgsql as $$
 declare r text;
 begin
@@ -104,15 +114,15 @@ select t.check('authenticated/anon không đọc được ai_classify_jobs', t.s
   || t.state('anon', null, $$select * from ai_classify_jobs$$), '4250142501');
 select t.check('authenticated/anon không ghi được ai_classify_jobs', t.state('authenticated', :A,
   $$insert into ai_classify_jobs(message_ids,msg_count,night,expires_at) values ('{}',1,current_date,now())$$), '42501');
-select t.check('3 hàm mới: INVOKER, authenticated/anon không EXECUTE, service_role có', (select
-  (count(*) = 3 and count(*) filter (where p.prosecdef
+select t.check('hàm AI: INVOKER, authenticated/anon không EXECUTE, service_role có', (select
+  (count(*) = 5 and count(*) filter (where p.prosecdef
       or has_function_privilege('authenticated', p.oid, 'EXECUTE')
       or has_function_privilege('anon', p.oid, 'EXECUTE')
       or not has_function_privilege('service_role', p.oid, 'EXECUTE')) = 0)::text
   from pg_proc p where p.pronamespace = 'public'::regnamespace
-    and p.proname in ('ai_claim_candidates', 'ai_resolve_unparsed', 'undo_ai_resolution')), 'true');
+    and p.proname in ('ai_claim_candidates', 'ai_resolve_unparsed', 'undo_ai_resolution', 'ai_apply_result', '_ai_job_owns')), 'true');
 select t.check('authenticated không gọi được 3 hàm (42501)', t.state('authenticated', :A, $$select ai_claim_candidates(10,200,50,14,3,30,10,null)$$)
-  || t.state('authenticated', :A, $$select ai_resolve_unparsed(auth.uid(), gen_random_uuid(), 'normal', '{}')$$)
+  || t.state('authenticated', :A, $$select ai_resolve_unparsed(auth.uid(), gen_random_uuid(), 'normal', '{}', gen_random_uuid())$$)
   || t.state('authenticated', :A, $$select undo_ai_resolution(auth.uid(), gen_random_uuid(), 7)$$), '425014250142501');
 
 -- ===== 2. Claim: bộ lọc + thứ tự + lease
@@ -326,3 +336,76 @@ select t.check('cửa sổ 0 (kẹp 1) / null (mặc định 7) với tin 10 ng�
   || t.undo(:A, (select ai_tx_id from unparsed_messages where id = 'aaaaaaaa-8888-4000-a000-000000000001'), null), '5500055000');
 select t.check('cửa sổ 31 (kẹp 30) với tin 40 ngày -> 55000', t.undo(:A, (select ai_tx_id from unparsed_messages where id = 'aaaaaaaa-8888-4000-a000-000000000002'), 31), '55000');
 select t.check('cửa sổ 31 (kẹp 30) với tin 10 ngày -> true', t.undo(:A, (select ai_tx_id from unparsed_messages where id = 'aaaaaaaa-8888-4000-a000-000000000001'), 31), 'true');
+
+-- ===== 9. Lease fencing (migration 20261129120000, review m1)
+create or replace function t.apply(job uuid, msg uuid, patch text, mode text default 'final') returns text language plpgsql as $$
+declare r text;
+begin
+  set local role service_role;
+  begin r := public.ai_apply_result(job, msg, patch::jsonb, mode)::text; exception when others then r := sqlstate; end;
+  reset role;
+  return r;
+end $$;
+
+insert into unparsed_messages(id,user_id,raw_text,reason,suggested_kind) values
+ ('aaaaaaaa-9999-4000-a000-000000000001',:A,'x1','no_match','unknown'),
+ ('aaaaaaaa-9999-4000-a000-000000000002',:A,'x2','no_match','unknown'),
+ ('aaaaaaaa-9999-4000-a000-000000000003',:A,'x3','no_match','unknown'),
+ ('aaaaaaaa-9999-4000-a000-000000000004',:A,'x4','no_match','unknown'),
+ ('aaaaaaaa-9999-4000-a000-000000000005',:A,'x5','no_match','unknown'),
+ ('cccccccc-9999-4000-a000-000000000001',:C,'y1','no_match','unknown');
+insert into ai_classify_jobs(id,message_ids,msg_count,night,expires_at,status) values
+ ('99999999-0000-4000-a000-0000000000a1', array['aaaaaaaa-9999-4000-a000-000000000001','aaaaaaaa-9999-4000-a000-000000000002','aaaaaaaa-9999-4000-a000-000000000004']::uuid[], 3, current_date, now() + interval '30 minutes', 'in_progress'),
+ ('99999999-0000-4000-a000-0000000000a2', array['aaaaaaaa-9999-4000-a000-000000000003']::uuid[], 1, current_date, now() - interval '1 minute', 'in_progress'),
+ ('99999999-0000-4000-a000-0000000000a3', array['aaaaaaaa-9999-4000-a000-000000000005']::uuid[], 1, current_date, now() + interval '30 minutes', 'expired'),
+ ('99999999-0000-4000-a000-0000000000a4', array['cccccccc-9999-4000-a000-000000000001']::uuid[], 1, current_date, now() + interval '30 minutes', 'in_progress');
+\set J1 '\'99999999-0000-4000-a000-0000000000a1\'::uuid'
+\set J2 '\'99999999-0000-4000-a000-0000000000a2\'::uuid'
+\set J3 '\'99999999-0000-4000-a000-0000000000a3\'::uuid'
+\set J4 '\'99999999-0000-4000-a000-0000000000a4\'::uuid'
+\set X1 '\'aaaaaaaa-9999-4000-a000-000000000001\'::uuid'
+\set X2 '\'aaaaaaaa-9999-4000-a000-000000000002\'::uuid'
+\set X3 '\'aaaaaaaa-9999-4000-a000-000000000003\'::uuid'
+\set X4 '\'aaaaaaaa-9999-4000-a000-000000000004\'::uuid'
+\set X5 '\'aaaaaaaa-9999-4000-a000-000000000005\'::uuid'
+\set Y1 '\'cccccccc-9999-4000-a000-000000000001\'::uuid'
+
+select t.check('(m1) apply final trả true', t.apply(:J1, :X1, '{"ai_kind":"promo","suggested_kind":"promo","ai_suggested":true}'), 'true');
+select t.check('(m1) ... ghi ai_kind/suggested/classified', (select (ai_kind = 'promo' and suggested_kind = 'promo' and ai_suggested and ai_classified_at is not null and ai_draft is null)::text
+        from unparsed_messages where id = :X1), 'true');
+select t.check('(m1) gửi lại cùng kết quả: false, không đổi (idempotent)', t.apply(:J1, :X1, '{"ai_kind":"transaction"}'), 'false');
+select t.check('(m1) ai_kind ngoài CHECK -> 23514', t.apply(:J1, :X2, '{"ai_kind":"bogus"}'), '23514');
+select t.check('(m1) job id lạ / tin không thuộc job / job hết hạn / job status expired -> false hết',
+  t.apply(gen_random_uuid(), :X2, '{"ai_kind":"promo"}') || t.apply(:J1, :X3, '{"ai_kind":"promo"}')
+  || t.apply(:J2, :X3, '{"ai_kind":"promo"}') || t.apply(:J3, :X5, '{"ai_kind":"promo"}'), 'falsefalsefalsefalse');
+select t.check('(m1) user khác không dùng job của A (tin của C, job A) -> false; user C tắt AI -> false', t.apply(:J1, :Y1, '{"ai_kind":"promo"}')
+  || (select (not exists (select 1 from unparsed_messages where id in (:X3, :X5, :Y1) and ai_kind is not null))::text), 'falsetrue');
+update user_settings set ai_classify_enabled = false, ai_autowrite_enabled = false where user_id = :C;
+select t.check('(m1) user đã tắt opt-in -> false', t.apply(:J4, :Y1, '{"ai_kind":"promo"}'), 'false');
+update user_settings set ai_classify_enabled = true where user_id = :C;
+select t.check('(m1) mode xấu -> 22023', t.apply(:J1, :X2, '{}', 'zzz'), '22023');
+select t.check('(m1) probe trả true', t.apply(:J1, :X2, '{"ai_kind":"transaction","suggested_kind":"promo"}', 'probe'), 'true');
+select t.check('(m1) ... chỉ ai_kind, tin vẫn trong hàng đợi', (select (ai_kind = 'transaction' and ai_classified_at is null and suggested_kind = 'unknown')::text from unparsed_messages where id = :X2), 'true');
+select t.check('(m1) amend trên tin chưa phân loại -> false; sau final -> true; amend -> true', t.apply(:J1, :X2, '{"ai_draft":{"a":1}}', 'amend')
+  || t.apply(:J1, :X2, '{"ai_kind":"transaction","ai_draft":{"a":1}}') || t.apply(:J1, :X2, '{"ai_draft":{"a":2}}', 'amend'), 'falsetruetrue');
+select t.check('(m1) ... ai_draft đã thay', (select (ai_draft ->> 'a') from unparsed_messages where id = :X2), '2');
+
+-- Fence ở ghi giao dịch: tin x4 đã phân loại transaction
+update unparsed_messages set ai_kind = 'transaction', ai_classified_at = now() where id in (:X3, :X4);
+insert into t.res values ('b_fence', t.bal(:A));
+select t.check('(m1) resolve với job hết lease (J2) -> 55000', t.state('service_role', null,
+  format($q$select ai_resolve_unparsed(%L, %L, 'normal', %L::jsonb, %L)$q$, :A, :X3, t.txc(:A), :J2)), '55000');
+select t.check('(m1) ... không trừ credit, tin còn mở', ((select v::int from t.res where k = 'b_fence') - t.bal(:A)::int)::text || (select (not resolved)::text from unparsed_messages where id = :X3), '0' || 'true');
+select t.check('(m1) resolve với job không chứa tin (J1, tin x3) / job lạ -> 55000', t.state('service_role', null,
+  format($q$select ai_resolve_unparsed(%L, %L, 'normal', %L::jsonb, %L)$q$, :A, :X3, t.txc(:A), :J1))
+  || t.state('service_role', null, format($q$select ai_resolve_unparsed(%L, %L, 'normal', %L::jsonb, gen_random_uuid())$q$, :A, :X4, t.txc(:A))), '5500055000');
+-- Race lease: job cũ J2 hết hạn, tin x3 được claim lại bởi job mới J5; worker cũ (J2) bị chặn, worker mới (J5) ghi đúng 1 lần.
+insert into ai_classify_jobs(id,message_ids,msg_count,night,expires_at) values
+ ('99999999-0000-4000-a000-0000000000a5', array[:X3]::uuid[], 1, current_date, now() + interval '30 minutes');
+select t.check('(m1) race: J2 cũ -> 55000; J5 mới -> ok; J5 lần 2 -> 22023', t.state('service_role', null,
+  format($q$select ai_resolve_unparsed(%L, %L, 'normal', %L::jsonb, %L)$q$, :A, :X3, t.txc(:A), :J2))
+  || t.state('service_role', null, format($q$select ai_resolve_unparsed(%L, %L, 'normal', %L::jsonb, '99999999-0000-4000-a000-0000000000a5')$q$, :A, :X3, t.txc(:A)))
+  || t.state('service_role', null, format($q$select ai_resolve_unparsed(%L, %L, 'normal', %L::jsonb, '99999999-0000-4000-a000-0000000000a5')$q$, :A, :X3, t.txc(:A))), '55000' || 'ok' || '22023');
+select t.check('(m1) ... chỉ trừ đúng 1', ((select v::int from t.res where k = 'b_fence') - t.bal(:A)::int)::text, '1');
+select t.check('(m1) authenticated không gọi ai_apply_result (42501)', t.state('authenticated', :A,
+  format($q$select ai_apply_result(%L, %L, '{}', 'final')$q$, :J1, :X1)), '42501');
