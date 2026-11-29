@@ -40,6 +40,56 @@ Mã lỗi: 401 `unauthorized` | 402 `insufficient_credit` (UI: "Hết credit —
 `src/services/unparsed-messages.ts` (`supabase.functions.invoke`). Test: `handler.test.ts` (Deno). Integration local không `functions serve` nên gọi RPC bằng
 service_role (`src/test/integration-resolve.ts`); lớp HTTP chỉ có Deno test + `unparsed-messages.test.ts`.
 
+**Action `undo_ai`** (cùng function, cùng JWT): body `{action:'undo_ai', transaction_id}` → RPC `undo_ai_resolution` (service_role),
+trả `200 {refunded: boolean}` (false: user unlimited hoặc không có dòng `usage`). Lỗi: 400 `invalid_request` | 401 `unauthorized` |
+403 `suspended` | 404 `not_found` (không có / không phải giao dịch AI / của user khác / đã hoàn tác) | 410 `undo_expired` | 500 `internal_error`.
+Cửa sổ lấy từ env `AI_UNDO_WINDOW_DAYS` (mặc định 7; DB kẹp 1..30). Chi tiết: `ai-classifier.md` → Hoàn tác.
+
+## Edge Function `ai-worker` (`supabase/functions/ai-worker/`)
+
+Worker AI nightly (`ai-classifier.md`). `verify_jwt = false`, xác thực header `x-ai-worker-secret` so constant-time (`secretMatches`,
+dùng chung với `parse-transaction/shortcut-auth.ts`). Chỉ `POST`, body JSON ≤ 64.000 ký tự, `action` ∈ `claim` | `report`.
+Deploy: `supabase functions deploy ai-worker --no-verify-jwt`. Runner (repo private) chỉ có URL + secret này, KHÔNG có service_role.
+
+| Action | Body | Trả về |
+|---|---|---|
+| `claim` | `{model?}` (string ≤ 100) | `{job_id, prompt:{prefix, schema}, messages:[{id, masked_text}]}`; hết việc: `{job_id:null, messages:[]}` |
+| `report` | `{job_id, items:[{id, verdict}]}` (≤ 20, id không trùng), `final?` | `{applied, skipped, rejected, invalid, errors, dry_run, actions}` (chỉ số đếm) |
+
+- Claim chỉ trả `id` + `masked_text` (đã che phía server). Không có `user_id`, `raw_text`, `owner_names`, `source`.
+- Report không trả nội dung tin. `final` ghi `ai_classify_jobs.status='done'` + `stats` (whitelist khoá; có `s_per_msg`).
+- Claim không retry ở runner (mất response = lease rò); report retry an toàn vì ghi có điều kiện ở DB.
+
+| HTTP | `error` | Ý nghĩa |
+|---|---|---|
+| 405 | `method not allowed` | không phải POST |
+| 503 | `disabled` | thiếu `AI_WORKER_SECRET` (tính năng tắt) |
+| 401 | `unauthorized` | sai / thiếu `x-ai-worker-secret` |
+| 413 | `body too large` | body > 64.000 ký tự |
+| 400 | `invalid json` / `invalid_request` / `invalid_action` | JSON hỏng / body không hợp lệ (model, job_id, items, id trùng, > 20 item) / action lạ |
+| 429 | `rate_limited` | claim vượt `AI_CLAIM_MAX_PER_HOUR` (SQLSTATE 54000) |
+| 500 | `internal_error` | lỗi DB khác (log chỉ mã lỗi, không nội dung) |
+
+Env (`supabase secrets set`; mẫu ở `supabase/functions/.env.example`). Giá trị trong ngoặc là mặc định, đã kẹp theo khoảng trong `ai-config.ts`:
+
+| Biến | Mặc định (khoảng) | Ghi chú |
+|---|---|---|
+| `AI_WORKER_SECRET` | — (bắt buộc) | ≥ 32 byte ngẫu nhiên; cùng giá trị ở GitHub secret của repo private |
+| `AI_AUTOWRITE_ENABLED` | `false` | chỉ đúng chuỗi `true` mới bật; hàng rào cuối cùng phía server |
+| `AI_DRY_RUN` | `false` | `true` = chỉ ghi `ai_kind` (probe), không nháp/gợi ý/ghi |
+| `AI_CLASSIFY_MAX_PER_RUN` | 200 (1..200) | trần tổng tin mỗi đêm, mọi user |
+| `AI_CLASSIFY_MAX_PER_USER` | 50 (1..200) | trần mỗi user mỗi đêm |
+| `AI_CLAIM_CHUNK` | 20 (1..20) | cỡ lô claim, kẹp theo `MAX_REPORT_ITEMS` để một lô luôn báo được trong một request |
+| `AI_CLAIM_MAX_PER_HOUR` | 60 (1..600) | rate limit claim |
+| `AI_CLAIM_LEASE_MINUTES` | 90 (5..240) | thời hạn lease của job |
+| `AI_CLASSIFY_WINDOW_DAYS` | 7 (1..30) | chỉ nhận tin trong N ngày |
+| `AI_CLASSIFY_DATE_WINDOW_DAYS` | 3 (1..30) | hàng rào `date` |
+| `AI_CLASSIFY_MAX_ATTEMPTS` | 3 (1..10) | số lần claim tối đa mỗi tin |
+| `AI_UNDO_WINDOW_DAYS` | 7 (1..30) | đọc bởi `resolve-unparsed` (action `undo_ai`) |
+
+Test (Deno, Docker; CI cũng chạy `deno check ../ai-worker/index.ts` + `deno test`):
+`docker run --rm -v "$PWD/supabase/functions:/f" -w /f/parse-transaction denoland/deno:2.1.4 test --allow-all . ../admin ../_shared ../resolve-unparsed ../ai-worker`
+
 **Giới hạn `text` 2000 ký tự (`MAX_TEXT_LENGTH`) — không được bỏ.** Regex parser chạy đồng bộ
 và có độ phức tạp phi tuyến với input dài (đo thật: 203KB = 8.665ms trước khi neo regex SHB).
 Thông báo ngân hàng thật < 500 ký tự. Khi viết parser mới: **không dùng `.*?` / `.+?` không neo**,

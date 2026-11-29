@@ -2,7 +2,7 @@
 
 ## Overview
 
-Personal finance dashboard (React + TypeScript + Vite) for managing bank accounts and credit card transactions, kèm quản lý thẻ (thêm/sửa/xoá), gán MCC cho giao dịch thẻ và hoàn tiền ước tính theo rule của từng thẻ (`docs/credit-card-cashback.md`). Backed by **Supabase** (Postgres + Auth + RLS + Edge Functions). Giao dịch được nạp tự động từ thông báo SMS/push của ngân hàng qua iOS Shortcut → Edge Function `parse-transaction`; mỗi giao dịch ghi thành công trừ 1 **credit** (RPC `ingest_transaction` nguyên tử, hết credit thì tin được giữ, nạp lại / admin cộng thì replay; phân loại thủ công ở hộp tin cũng tốn 1 credit qua edge function `resolve-unparsed` — xem `docs/claude/database-schema.md`). Giao diện thương hiệu **"Ví Jade"** (sáng/tối, xem [Styling](#styling--ví-jade)).
+Personal finance dashboard (React + TypeScript + Vite) for managing bank accounts and credit card transactions, kèm quản lý thẻ (thêm/sửa/xoá), gán MCC cho giao dịch thẻ và hoàn tiền ước tính theo rule của từng thẻ (`docs/credit-card-cashback.md`). Backed by **Supabase** (Postgres + Auth + RLS + Edge Functions). Giao dịch được nạp tự động từ thông báo SMS/push của ngân hàng qua iOS Shortcut → Edge Function `parse-transaction`; mỗi giao dịch ghi thành công trừ 1 **credit** (RPC `ingest_transaction` nguyên tử, hết credit thì tin được giữ, nạp lại / admin cộng thì replay; phân loại thủ công ở hộp tin cũng tốn 1 credit qua edge function `resolve-unparsed` — xem `docs/claude/database-schema.md`). Hộp tin chưa phân loại có thể được AI nightly classifier phân loại (opt-in, mặc định TẮT): mỗi đêm một runner GitHub Actions ở repo private chạy model mở tự host, gợi ý loại + nháp 1 chạm; auto-ghi tắt ở server tới khi đạt precision (xem `docs/claude/ai-classifier.md`). Giao diện thương hiệu **"Ví Jade"** (sáng/tối, xem [Styling](#styling--ví-jade)).
 
 ---
 
@@ -45,6 +45,7 @@ Nếu `supabase` không có trong PATH (cài qua nvm): `~/.nvm/versions/node/<ve
 VITE_SUPABASE_URL=http://127.0.0.1:54321      # `supabase status` cho local
 VITE_SUPABASE_ANON_KEY=<anon-key>
 VITE_TURNSTILE_SITE_KEY=                      # trống = không captcha (src/config/captcha-config.ts)
+VITE_AI_UNDO_WINDOW_DAYS=                     # tuỳ chọn, 1..30 (mặc định 7); chỉ ẩn/hiện nút Hoàn tác AI
 ```
 Anon key nằm trong bundle JS của browser — **RLS ở DB là lớp bảo vệ duy nhất**.
 Production: set 2 biến này trong Vercel dashboard (không hardcode vào `vercel.json`).
@@ -57,6 +58,7 @@ Biến pháp lý (đặt trong Vercel **Production**; `.env.example` để trố
 
 Edge function secrets (`supabase secrets set`): `SHORTCUT_SECRET`, `DEFAULT_USER_ID`, `OWNER_NAMES` cho đường **legacy**
 `x-shortcut-secret` (tài khoản chủ app) — **giữ lâu dài, không gỡ** (quyết định chủ app 2026-10-29). User mới xác thực bằng API key riêng.
+Secret AI classifier (`AI_WORKER_SECRET`, `AI_AUTOWRITE_ENABLED`, `AI_CLASSIFY_*`, `AI_CLAIM_*`, `AI_UNDO_WINDOW_DAYS`): mẫu ở `supabase/functions/.env.example`, bảng ở `docs/claude/edge-functions.md`.
 
 ---
 
@@ -71,7 +73,7 @@ Edge function secrets (`supabase secrets set`): `SHORTCUT_SECRET`, `DEFAULT_USER
 - **Recharts** — charts (lazy-loaded, ~372KB chunk)
 - **Supabase** — Postgres, Auth, RLS, Edge Functions (`@supabase/supabase-js`)
 - **Sonner** — toast notifications
-- **@anthropic-ai/sdk** — chatbot feature
+- **@anthropic-ai/sdk** — chatbot feature (TẮT trên web từ 2026-11-29: code còn trong `features/chatbot/`, không được mount)
 - **@date-fns/tz** — Vietnam timezone (UTC+7)
 - **papaparse** — CSV export
 
@@ -109,7 +111,7 @@ Edge function secrets (`supabase secrets set`): `SHORTCUT_SECRET`, `DEFAULT_USER
 `visibleNavItems(isAdmin)` lọc mục `adminOnly`; `shortLabel` cho tab điện thoại khi nhãn dài (5 cột ở 360px ≈ 65px/cột —
 "Thẻ tín dụng" xuống 2 dòng), kèm `aria-label` = nhãn đầy đủ.
 
-All routes wrapped in `<AppShell>` (header + layout + chat button/panel).
+All routes wrapped in `<AppShell>` (header + layout). Trợ lý chat AI KHÔNG được mount (commit bdb0c59); đừng coi `ChatButton`/`ChatPanel` là đang chạy.
 
 ---
 
@@ -136,7 +138,8 @@ All routes wrapped in `<AppShell>` (header + layout + chat button/panel).
 11. **Không cắt cụt im lặng:** `exportTransactions` báo lỗi khi vượt 100 trang (50.000 dòng) thay vì trả mảng thiếu —
     dữ liệu thiếu làm CSV và hoàn tiền ước tính sai mà không ai biết.
 12. **Credit nguyên tử:** `transactions` chỉ có 2 đường ghi, cả hai service_role + trừ credit cùng transaction (khoá `FOR UPDATE` hàng số dư): RPC
-    `ingest_transaction` (parser/backfill) và `resolve_unparsed_charged` (edge function `resolve-unparsed`, phân loại thủ công = 1 credit). `authenticated`
+    `ingest_transaction` (parser/backfill) và `resolve_unparsed_charged` (edge function `resolve-unparsed`, phân loại thủ công = 1 credit). AI auto-ghi
+    (`ai_resolve_unparsed`, service_role, gọi từ edge `ai-worker`) KHÔNG là đường ghi thứ ba: nó chỉ bọc `resolve_unparsed_charged` (vẫn 1 credit, kiểm lease + cờ user). `authenticated`
     **không có quyền INSERT `transactions`** — web không được `.from('transactions').insert`; test cần seed giao dịch thì dùng service_role local
     (`src/test/integration-admin.ts`). Không `.from('transactions').insert` trong edge function. Client chỉ ĐỌC số dư/sổ cái. Chủ app đặt
     `credit_balances.unlimited` bằng SQL. Credit chào mừng chỉ cấp sau khi email xác nhận (production cần bật confirmations + SMTP).
@@ -149,6 +152,8 @@ Mỗi file < 200 dòng. Sửa nội dung ở file tương ứng, không chép l�
 
 - @docs/claude/project-structure-and-state.md — cấu trúc `src/`, store, hook, type
 - @docs/claude/database-schema.md — bảng, RPC, RLS, truy vấn giao dịch
-- @docs/claude/edge-functions.md — `parse-transaction`, `admin`
+- @docs/claude/edge-functions.md — `parse-transaction`, `admin`, `ai-worker`, `resolve-unparsed` (undo_ai)
+- @docs/claude/ai-classifier.md — AI nightly classifier: luồng, hàng rào, schema/RPC, hoàn tác
 - @docs/claude/utilities.md — `src/utils/*`
-- @docs/claude/testing-and-deployment.md — test (unit/integration/SQL RLS), deploy Vercel
+- @docs/claude/testing-and-deployment.md — test (unit/integration/SQL RLS), deploy Vercel, thứ tự deploy AI
+- @docs/claude/ai-classifier-ops.md — AI classifier: rollout, tiêu chí bật auto-ghi, giám sát, xoay secret

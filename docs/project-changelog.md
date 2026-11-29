@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026-11-29 — AI nightly classifier cho hộp tin (tự host, opt-in)
+
+Plan: `plans/261129-0845-ai-nightly-unparsed-classifier/` (phase 0–7). Repo worker PRIVATE `vi-jade-ai-worker`.
+Tài liệu: `docs/claude/ai-classifier.md`, `docs/claude/ai-classifier-ops.md`.
+
+### Thêm
+- Phân loại hộp tin ban đêm bằng Qwen3-4B-Instruct-2507 Q4_K_M (llama.cpp `b12387`) chạy trên GitHub Actions (CPU 2 vCPU, ~15 s/tin).
+  Trần 200 tin/đêm tổng, 50/user. Không dùng nhà cung cấp AI bên thứ ba. Lần gọi AI không trừ credit.
+- Edge function `ai-worker` (claim/report có lease fencing, xác thực `x-ai-worker-secret`); migrations `20261129100000`–`20261129130000`
+  (cột `ai_*`, bảng `ai_classify_jobs`, RPC `ai_claim_candidates` / `ai_apply_result` / `ai_resolve_unparsed` / `undo_ai_resolution`).
+- Cài đặt: opt-in "AI phân loại hộp tin" (mặc định tắt) và con "Cho phép AI tự ghi" (mặc định tắt).
+- Hộp tin: nháp AI 1 chạm "Xác nhận" (tốn 1 credit như phân loại tay); badge "AI ghi" + nút Hoàn tác trong 7 ngày.
+- Action `undo_ai` của `resolve-unparsed`: hoàn 1 credit đúng 1 lần, mở lại tin.
+- `/privacy` mục AI (`PRIVACY_POLICY_VERSION` = `2026-12`); bên xử lý AI duy nhất: GitHub (Microsoft) Actions tại Mỹ.
+
+### Thay đổi
+- Trợ lý chat AI trên web TẮT (không còn mount `ChatButton`/`ChatPanel`; code giữ nguyên).
+- Auto-ghi TẮT ở server (`AI_AUTOWRITE_ENABLED=false`) tới khi precision ≥ 99% trên bộ có nhãn và 2 tuần dry-run sạch.
+
+### Sửa (review phase 3)
+- Dry-run không đốt `ai_attempts` (`p_count_attempt`).
+- Lô claim kẹp theo trần report 20 verdict; claim không retry ở runner (tránh rò lease); timeout 30 s edge, 60 s model.
+- Hàng rào `last4` bắt buộc có trong tin trước khi auto-ghi; amend thất bại không báo "đã xử lý".
+- Worker: `final` chỉ khi lease còn sống; id trùng/hoa thường được xử lý đúng; checkout không giữ token; dispatch chỉ từ `main`.
+
 ## 2026-11-10 — Cải thiện UI/UX (điện thoại, người dùng mới, quên mật khẩu)
 
 Plan + báo cáo: `plans/261110-1715-ui-ux-improvement/` (`UI_UX_IMPROVEMENT_PLAN.md`, `UI_UX_IMPROVEMENT_REPORT.md`).
