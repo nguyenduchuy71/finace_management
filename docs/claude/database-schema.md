@@ -187,7 +187,7 @@ nếu thiếu). **Production:** bật Database → Extensions → `pg_cron`, r�
 
 ## AI nightly classifier (migrations `20261129100000` → `20261129130000`)
 
-Chi tiết schema (cột `user_settings.ai_*`, `unparsed_messages.ai_*`, bảng `ai_classify_jobs`), 4 RPC (`ai_claim_candidates`,
-`ai_apply_result`, `ai_resolve_unparsed`, `undo_ai_resolution`), quyền, quota và ngoại lệ trigger Hoàn tác: **`ai-classifier.md`**.
+Chi tiết schema (cột `user_settings.ai_*`, `unparsed_messages.ai_*`, bảng `ai_classify_jobs`), 5 RPC (`ai_claim_candidates`,
+`ai_apply_result`, `ai_resolve_unparsed`, `undo_ai_resolution`, `undo_ai_for_source`), quyền, quota và ngoại lệ trigger Hoàn tác: **`ai-classifier.md`**.
 Tóm tắt: mọi hàm AI chỉ `service_role`; `authenticated` chỉ bật/tắt 2 cờ `ai_*` trong `user_settings`; auto-ghi vẫn qua
 `resolve_unparsed_charged` (vẫn 2 đường ghi `transactions`). Tin AI gắn promo bị purge 7 ngày như tin regex.

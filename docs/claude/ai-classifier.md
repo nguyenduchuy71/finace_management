@@ -69,6 +69,7 @@ Migrations `20261129100000` → `20261129130000` (áp theo thứ tự; bản sau
 | `ai_apply_result(p_job_id, p_msg_id, p_patch, p_mode)` | Ghi kết quả. `final` đặt `ai_classified_at`; `probe` chỉ `ai_kind` (dry-run); `amend` chỉ `ai_draft` | `22023` mode lạ; `false` = lease mất / user tắt AI / đã xử lý |
 | `ai_resolve_unparsed(p_user, p_msg_id, p_kind, p_tx, p_job_id)` | Auto-ghi: kiểm lease TRƯỚC, rồi cờ user, rồi tin đã `ai_kind='transaction'`, rồi bọc `resolve_unparsed_charged` (trừ 1 credit) và đặt `ai_resolved_at`, `ai_tx_id` | `55000` lease mất; `42501` user chưa bật autowrite; `22023` kind/contract sai |
 | `undo_ai_resolution(p_user, p_tx_id, p_window_days)` | Hoàn tác (xem dưới) | `42501` user khoá; `P0002` không có tin AI ghi; `55000` quá cửa sổ |
+| `undo_ai_for_source(p_user, p_card_id, p_account_id, p_window_days)` | Hoàn tác mọi giao dịch AI của 1 thẻ/TK trong cửa sổ (trước khi xoá nguồn), trả số credit đã hoàn | `22023` không đúng một nguồn; `42501` user khoá |
 | `_ai_job_owns(p_job_id, p_msg_id)` | Helper lease: job `in_progress`, `expires_at > now()`, tin thuộc `message_ids` | — |
 
 - Lease fencing: mọi đường ghi của worker đều qua `_ai_job_owns`. Worker cũ báo muộn bị từ chối trong DB, không dựa vào edge.
@@ -97,9 +98,11 @@ Migrations `20261129100000` → `20261129130000` (áp theo thứ tự; bản sau
 
 ### Giới hạn đã biết
 
-- **Xoá giao dịch AI KHÔNG tự hoàn tác.** Web không có đường xoá giao dịch và không có trigger nào trên `transactions`;
-  hoàn tác chỉ chạy khi user bấm nút trên badge. Xoá tay (SQL / dashboard Supabase) để lại tin `resolved` không có giao dịch,
-  không hoàn credit, không mở lại tin. Copy ở `AiClassifySection` ("xoá giao dịch đó là hoàn tác") CHƯA được thực thi
-  — cần sửa copy hoặc thêm trigger (quyết định của chủ app).
+- **Xoá thẻ / TK hoàn credit cho giao dịch AI** (chủ app chốt 2026-11-29): `useDeleteCreditCard` / `useDeleteAccount` gọi
+  `resolve-unparsed` `{action:'undo_ai_for_source', card_id|account_id}` TRƯỚC RPC xoá → RPC `undo_ai_for_source` (service_role,
+  dùng chung helper `_undo_ai_core` với `undo_ai_resolution`) hoàn tác mọi giao dịch AI của nguồn đó còn trong cửa sổ (hoàn credit,
+  mở lại tin). Lỗi → huỷ xoá. Lý do đi đường này: `delete_credit_card`/`delete_bank_account` chạy quyền `authenticated`, không ghi được sổ cái.
+- **Không có trigger trên `transactions`.** Web không có nút xoá từng giao dịch; giao dịch AI chỉ xoá được qua nút Hoàn tác trên badge.
+  Xoá tay bằng SQL / dashboard thì không tự hoàn — gọi `undo_ai` theo id giao dịch sau đó vẫn hoàn được (tìm theo `ai_tx_id`).
 - Dry-run và autowrite đều tiêu quota đêm. Quota 200/đêm đủ dư so với volume đo 2026-11-29 (tối đa 24 tin/ngày/prod, backlog 333 dọn trong ~7 đêm với trần 50/user).
 - Promo tự xoá sau 7 ngày (kể cả tin AI gắn promo): có chủ đích, vì AI không bao giờ hạ tin regex `transaction`.

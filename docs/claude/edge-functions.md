@@ -44,6 +44,8 @@ service_role (`src/test/integration-resolve.ts`); lớp HTTP chỉ có Deno test
 trả `200 {refunded: boolean}` (false: user unlimited hoặc không có dòng `usage`). Lỗi: 400 `invalid_request` | 401 `unauthorized` |
 403 `suspended` | 404 `not_found` (không có / không phải giao dịch AI / của user khác / đã hoàn tác) | 410 `undo_expired` | 500 `internal_error`.
 Cửa sổ lấy từ env `AI_UNDO_WINDOW_DAYS` (mặc định 7; DB kẹp 1..30). Chi tiết: `ai-classifier.md` → Hoàn tác.
+**Action `undo_ai_for_source`**: body `{action:'undo_ai_for_source', card_id}` hoặc `{…, account_id}` (đúng một) → RPC `undo_ai_for_source`,
+trả `200 {refunded: n}`; web gọi TRƯỚC khi xoá thẻ/TK, lỗi thì huỷ xoá. Dùng chung bảng lỗi với `undo_ai`.
 
 ## Edge Function `ai-worker` (`supabase/functions/ai-worker/`)
 
