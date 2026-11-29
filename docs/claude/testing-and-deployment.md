@@ -56,7 +56,7 @@ Integration credit (`credit-ledger.integration.test.ts`) tự chứa: đưa số
 ## Deployment (Vercel)
 
 - **Chỉ deploy qua GitHub Actions, SAU khi CI xanh** (`.github/workflows/ci.yml`): job `verify` (lint, unit, build,
-  Deno check + test parser) → job `deploy` (`needs: verify`) bằng Vercel CLI. Push `main` → production; PR → preview
+  Deno check + test parser) → job `deploy` (`needs: verify`) bằng Vercel CLI. Push `main` (merge PR) → production; PR chỉ chạy `verify`, KHÔNG deploy preview
   (bỏ qua PR từ fork). Git Integration của Vercel **tắt** (`"git": { "deploymentEnabled": false }` trong `vercel.json`)
   — bật lại là Vercel deploy song song, không chờ CI.
 - GitHub secrets bắt buộc: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` (`vercel link` → `.vercel/project.json`).
