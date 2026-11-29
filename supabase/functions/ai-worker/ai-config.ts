@@ -4,7 +4,7 @@ export interface AiConfig {
   secret: string
   autowriteEnabled: boolean // cờ server — TẮT cho tới khi qua gate precision
   dryRun: boolean // true: phase 3 không ghi gì ngoài ai_kind/log (đo trước khi bật)
-  maxPerRun: number // trần cứng/đêm, TỔNG mọi user
+  maxPerRun: number // trần cứng/đêm, TỔNG mọi user (env không nâng quá 200)
   maxPerUser: number
   claimChunk: number
   maxClaimsPerHour: number
@@ -33,7 +33,7 @@ export function loadAiConfig(get: GetEnv): AiConfig | null {
     secret,
     autowriteEnabled: flag(get, 'AI_AUTOWRITE_ENABLED'),
     dryRun: flag(get, 'AI_DRY_RUN'),
-    maxPerRun: int(get, 'AI_CLASSIFY_MAX_PER_RUN', 200, 1, 500),
+    maxPerRun: int(get, 'AI_CLASSIFY_MAX_PER_RUN', 200, 1, 200),
     maxPerUser: int(get, 'AI_CLASSIFY_MAX_PER_USER', 50, 1, 200),
     claimChunk: int(get, 'AI_CLAIM_CHUNK', 20, 1, 50),
     maxClaimsPerHour: int(get, 'AI_CLAIM_MAX_PER_HOUR', 60, 1, 600),

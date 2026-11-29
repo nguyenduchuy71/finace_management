@@ -45,3 +45,24 @@ Deno.test('notPromo: tin quảng cáo / nhắc sao kê trượt, giao dịch th�
   assertFalse(notPromo('Sao kê kỳ 15/01. Tong du no 3,200,000 VND'))
   assert(notPromo('TK ****1111 -125,500 VND luc 08:15 03/02/2026 SD: 1,000 VND'))
 })
+
+Deno.test('C2: bản không dấu cùng số thứ hai không cứu được chiều sai', () => {
+  assertFalse(amountInText('TK ****1234 +500,000 VND. Uu dai 500,000d', 500000, D.Out))
+  assert(amountInText('TK ****1234 +500,000 VND. Uu dai 500,000d', 500000, D.In))
+})
+
+Deno.test('C2: năm / ngày / giờ không phải số tiền', () => {
+  assertFalse(amountInText('TK 1 -5,000 VND ngay 26/11/2026', 2026, D.Out))
+  assertFalse(amountInText('TK 1 -5,000 VND luc 10:45', 45, D.Out))
+  assertFalse(amountInText('TK 1 -5,000 VND luc 10:45', 10, D.Out))
+})
+
+Deno.test('C2: 4 số cuối TK / thẻ không phải số tiền', () => {
+  assertFalse(amountInText('TK 03xxx265 -5,000 VND', 265, D.Out))
+  assertFalse(amountInText('The ****1234 -5,000 VND', 1234, D.Out))
+})
+
+Deno.test('C1 (qua guard): số dư nhãn lạ không đọc thành số tiền', () => {
+  assertFalse(amountInText('TK ****1234 -50,000 VND luc 10:00. So du cuoi: 7,654,321 VND', 7654321, D.Out))
+  assertFalse(amountInText('Số dư khả dụng là 7.654.321 VND', 7654321, D.Out))
+})

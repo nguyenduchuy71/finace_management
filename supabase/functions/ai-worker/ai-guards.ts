@@ -7,7 +7,8 @@ import { AiDirection } from './ai-types.ts'
 
 const DAY_MS = 86_400_000
 // Số nhóm nghìn cùng MỘT dấu tách (. , hoặc space) hoặc số thuần. "1.5" -> 1 và 5, không bao giờ 15.
-const NUMBER_TOKEN = /(?<![\d.,])(?:\d{1,3}([., ])\d{3}(?:\1\d{3})*|\d+)(?!\d)/g
+// Loại số dính ngày/giờ (`/` `:`), đuôi TK/thẻ (chữ, `*`) và phần thập phân.
+const NUMBER_TOKEN = /(?<![\p{L}\d.,/:*•])(?:\d{1,3}([., ])\d{3}(?:\1\d{3})*|\d+)(?![\d/:]|[.,]\d)/gu
 
 function tokenValue(tok: string): number {
   return Number(tok.replace(/[., ]/g, ''))
@@ -23,16 +24,21 @@ function signBefore(text: string, idx: number): '+' | '-' | null {
   return prev === undefined || /[\s:(]/.test(prev) ? c : null
 }
 
-/** Số tiền có trong tin; token có dấu thì dấu phải khớp `direction`. */
+/**
+ * Số tiền có trong tin. Có ít nhất một lần xuất hiện CÓ dấu thì chỉ xét các lần đó (dấu phải khớp
+ * `direction`; bản không dấu thứ hai không cứu được chiều sai); không thì chấp nhận bản không dấu.
+ */
 export function amountInText(raw: string, amount: number, direction: AiDirection): boolean {
   const text = maskBalance(raw)
+  const signedOk: boolean[] = []
+  let unsignedSeen = false
   for (const m of text.matchAll(NUMBER_TOKEN)) {
     if (tokenValue(m[0]) !== amount) continue
     const sign = signBefore(text, m.index)
-    if (sign === null) return true
-    if ((sign === '+') === (direction === AiDirection.In)) return true
+    if (sign === null) unsignedSeen = true
+    else signedOk.push((sign === '+') === (direction === AiDirection.In))
   }
-  return false
+  return signedOk.length > 0 ? signedOk.some(Boolean) : unsignedSeen
 }
 
 /** |txDate − receivedAt| ≤ days. Ngày không giờ (YYYY-MM-DD) tính 12:00 giờ VN. */

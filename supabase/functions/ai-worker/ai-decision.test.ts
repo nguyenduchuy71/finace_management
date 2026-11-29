@@ -24,7 +24,7 @@ Deno.test('tất cả hàng rào qua + cờ bật -> autowrite, tx có dấu, ng
 })
 
 Deno.test('ngày khác ngày nhận tin (trong cửa sổ) -> 12:00 +07:00', () => {
-  const d = run({ verdict: { ...verdict, date: '2026-02-01' } })
+  const d = run({ raw: RAW + ' (GD ngay 01/02/2026)', verdict: { ...verdict, date: '2026-02-01' } })
   assertEquals(d.action, A.Autowrite)
   assertEquals((d as { tx: { transaction_date: string } }).tx.transaction_date, '2026-02-01T12:00:00+07:00')
 })
@@ -33,7 +33,7 @@ Deno.test('ngày khác ngày nhận tin (trong cửa sổ) -> 12:00 +07:00', () 
 Deno.test('trượt amount', () => assertEquals(draftOf({ raw: RAW.replace('125,500', '999') }).failed_guards, [G.Amount]))
 Deno.test('trượt amount do sai dấu', () => assertEquals(draftOf({ verdict: { ...verdict, direction: D.In } }).failed_guards, [G.Amount]))
 Deno.test('trượt date', () =>
-  assertEquals(draftOf({ verdict: { ...verdict, date: '2026-01-20' } }).failed_guards, [G.Date]))
+  assertEquals(draftOf({ raw: RAW + ' GD ngay 20/01/2026', verdict: { ...verdict, date: '2026-01-20' } }).failed_guards, [G.Date]))
 Deno.test('trượt refs', () => assertEquals(draftOf({ refs: null }).failed_guards, [G.Refs]))
 Deno.test('trượt promo', () =>
   assertEquals(draftOf({ raw: 'The ****1111 thanh toán 125,500 VND tại CUA HANG Z 03/02/2026. Nhận ngay voucher 🎉 ưu đãi, xem ngay!' }).failed_guards, [G.Promo]))
@@ -82,4 +82,54 @@ Deno.test('promo / card_reminder -> suggest, aiSuggested khi khác regex', () =>
 Deno.test('regex transaction + AI promo -> GIỮ transaction (không hạ xuống promo)', () => {
   const pv = { ...verdict, kind: 'promo' as const, direction: null, amount: null }
   assertEquals(run({ verdict: pv, regexSuggested: 'transaction' }), { action: A.Suggest, suggestedKind: 'transaction', aiSuggested: false })
+})
+
+Deno.test('C1 end-to-end: số dư bị model đọc thành số tiền -> không autowrite', () => {
+  const raw = 'TK ****1234 -50,000 VND luc 10:00. So du cuoi: 7,654,321 VND'
+  const d = draftOf({ raw, verdict: { ...verdict, amount: 7654321, date: null, merchant: null } })
+  assert(d.failed_guards.includes(G.Amount))
+})
+
+Deno.test('C2 end-to-end: năm làm số tiền -> không autowrite', () => {
+  const raw = 'TK ****1111 -125,500 VND luc 08:15 03/02/2026'
+  assert(draftOf({ raw, verdict: { ...verdict, amount: 2026 } }).failed_guards.includes(G.Amount))
+})
+
+Deno.test('M4: merchant không có trong tin / là placeholder -> bỏ merchant, KHÔNG trượt guard', () => {
+  for (const merchant of ['Highlands Coffee', '[TEN] chuyen khoan', '****1111']) {
+    const d = run({ verdict: { ...verdict, merchant } })
+    assertEquals(d.action, A.Autowrite)
+    const tx = (d as unknown as { tx: Record<string, unknown> }).tx
+    assertFalse('merchant_name' in tx || 'description' in tx, merchant)
+  }
+})
+
+Deno.test('M4: merchant có trong tin (khác dấu/hoa thường) -> giữ', () => {
+  const d = run({ verdict: { ...verdict, merchant: 'Cua Hàng Z' } })
+  assertEquals((d as { tx: { merchant_name: string } }).tx.merchant_name, 'Cua Hàng Z')
+})
+
+Deno.test('M5: ngày model đưa không có trong tin -> dùng receivedAt', () => {
+  const raw = 'TK ****1111 -125,500 VND tai CUA HANG Z'
+  const d = run({ raw, verdict: { ...verdict, date: '2026-02-01' } })
+  assertEquals(d.action, A.Autowrite)
+  assertEquals((d as { tx: { transaction_date: string } }).tx.transaction_date, RECEIVED)
+})
+
+Deno.test('M5: ngày có trong tin dạng dd/mm, ddmmyyyy -> dùng ngày đó', () => {
+  for (const frag of ['ngay 01/02', 'ngay 1-2-2026', '01022026 19:35']) {
+    const d = run({ raw: `TK ****1111 -125,500 VND ${frag}`, verdict: { ...verdict, date: '2026-02-01' } })
+    assertEquals((d as { tx: { transaction_date: string } }).tx.transaction_date, '2026-02-01T12:00:00+07:00', frag)
+  }
+})
+
+Deno.test('m1: receivedAt không hợp lệ -> không throw, trượt guard date', () => {
+  assert(draftOf({ receivedAt: 'rác' }).failed_guards.includes(G.Date))
+})
+
+Deno.test('m3: regex transaction thì AI không hạ xuống BẤT KỲ loại nào khác', () => {
+  for (const kind of ['promo', 'card_reminder'] as const) {
+    const pv = { ...verdict, kind, direction: null, amount: null }
+    assertEquals(run({ verdict: pv, regexSuggested: 'transaction' }), { action: A.Suggest, suggestedKind: 'transaction', aiSuggested: false })
+  }
 })

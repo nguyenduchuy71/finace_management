@@ -29,6 +29,41 @@ CASES.forEach(([raw, has, hasNot], i) =>
     for (const s of hasNot) assertFalse(out.includes(s), `còn "${s}" trong: ${out}`)
   }))
 
+
+// Review C1/M1/M2/M3/m5 — [raw, phải chứa, không được chứa]
+const REVIEW: Array<[string, string[], string[]]> = [
+  ['TK 1 -50,000 VND. So du cuoi: 12,345,678 VND', ['-50,000 VND', '[SO_DU]'], ['12,345,678']],
+  ['So du TK: 7,654,321 VND', ['[SO_DU]'], ['7,654,321']],
+  ['Số dư khả dụng là 7.654.321 VND', ['[SO_DU]'], ['7.654.321']],
+  ['Số dư tài khoản: 9.999.999 VND', ['[SO_DU]'], ['9.999.999']],
+  ['Balance: 8,000,000 VND', ['[SO_DU]'], ['8,000,000']],
+  ['Du kha dung 3.210.000d', ['[SO_DU]'], ['3.210.000']],
+  ['Thông báo biến động số dư\n26/10 11:29 TK 1 +1,000 VND', ['26/10 11:29', '+1,000 VND'], []],
+  ['Số dư tài khoản vừa tăng 10.000 đ', ['tăng 10.000 đ'], ['[SO_DU]']],
+  ['TK 0123.4567.8901 -10,000 VND', ['****8901', '-10,000 VND'], ['0123.4567', '4567.8901']],
+  ['TK 0123 4567 8901 -10,000 VND', ['****8901'], ['0123 4567']],
+  ['GD 1.500.000 VND / 12.345.678 VND / 1,500,000 VND / 01092026 / 150000VND', ['1.500.000 VND', '12.345.678 VND', '1,500,000 VND', '01092026', '150000VND'], ['[']],
+  ['Lien he 0912 345 678 hoac +84 912 345 678 hoac +84912345678', ['[SDT]'], ['0912 345', '912 345', '912345678']],
+  ['TK 0912345678 +1,000 VND', ['****5678'], ['0912345678']],
+  ['TU NGUYEN VAN AN 500,000 VND', ['[TEN]', '500,000 VND'], ['NGUYEN VAN AN']],
+  ['FROM TRAN THI BICH 500,000 VND', ['[TEN]'], ['TRAN THI BICH']],
+  ['CK toi NGUYEN VAN AN 500,000 VND', ['[TEN]'], ['NGUYEN VAN AN']],
+  ['chuyen tien den NGUYEN VAN AN', ['[TEN]'], ['NGUYEN VAN AN']],
+  ['ND: nguyen van an chuyen tien', ['[TEN] chuyen tien'], ['nguyen van an']],
+  ['ND: TRAN NGUYEN MINH THU HUONG chuyen khoan', ['[TEN] chuyen khoan'], ['TRAN', 'HUONG']],
+  ['ND: CUA HANG Z -50,000 VND tai HIGHLANDS COFFEE', ['CUA HANG Z', 'HIGHLANDS COFFEE'], ['[TEN]']],
+  ['Thanh toan toi CUA HANG Z 50,000 VND', ['CUA HANG Z'], ['[TEN]']],
+  ['TK ****x265 -430VND 01092026 SD:[SO_DU] ND: Thu phi thang 082026. LH 19006083', ['082026', '19006083', '01092026'], []],
+  ['MB JCB: SD THE [****3568] -1,000 VND', ['****3568'], ['[SO_DU]']],
+  ['Ma xac nhan: 554433. Khong chia se', ['[OTP]'], ['554433']],
+]
+REVIEW.forEach(([raw, has, hasNot], i) =>
+  Deno.test(`mask review #${i}: ${raw.slice(0, 30).replace(/\n/g, ' ')}`, () => {
+    const out = m(raw)
+    for (const x of has) assert(out.includes(x), `thiếu "${x}" trong: ${out}`)
+    for (const x of hasNot) assertFalse(out.includes(x), `còn "${x}" trong: ${out}`)
+  }))
+
 Deno.test('owner_names: so không dấu / khác hoa thường, nhiều khoảng trắng', () => {
   const out = m('ND: 249375-Nguyễn  Đức Huy Chuyen tien. Tu NGUYEN DUC HUY', ['NGUYEN DUC HUY'])
   assertFalse(/nguyen|duc|đức|nguyễn/i.test(out), out)

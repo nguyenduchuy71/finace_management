@@ -29,5 +29,5 @@ Deno.test('kẹp khoảng + giá trị rác về mặc định', () => {
     AI_WORKER_SECRET: 's', AI_CLASSIFY_MAX_PER_RUN: '99999', AI_CLAIM_CHUNK: '500', AI_CLASSIFY_MAX_PER_USER: '0',
     AI_CLAIM_LEASE_MINUTES: 'abc', AI_UNDO_WINDOW_DAYS: '-5', AI_CLASSIFY_MAX_ATTEMPTS: '2.5',
   }))!
-  assertEquals([c.maxPerRun, c.claimChunk, c.maxPerUser, c.leaseMinutes, c.undoWindowDays, c.maxAttempts], [500, 50, 1, 90, 1, 3])
+  assertEquals([c.maxPerRun, c.claimChunk, c.maxPerUser, c.leaseMinutes, c.undoWindowDays, c.maxAttempts], [200, 50, 1, 90, 1, 3])
 })
