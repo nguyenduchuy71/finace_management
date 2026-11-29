@@ -2,13 +2,13 @@
 // Mỗi item độc lập; gửi lại cùng lô không đổi gì (ghi có điều kiện ở DB). Không log nội dung.
 
 import { jsonResponse } from '../_shared/http.ts'
+import { MAX_REPORT_ITEMS } from './ai-config.ts'
 import { applyDecision } from './ai-apply.ts'
 import { decide } from './ai-decision.ts'
 import { parseAiVerdict } from './ai-verdict.ts'
 import { AiDecisionAction, JobStatus, type AiVerdict } from './ai-types.ts'
 import { UUID_RE, type AiDeps, type MessageRow, type SettingsRow } from './ai-worker-types.ts'
 
-export const MAX_REPORT_ITEMS = 20
 const ACTION_KEYS = ['mark', 'suggest', 'draft', 'autowrite', 'dry_run', 'skipped', 'rejected', 'invalid', 'error']
 
 interface JobRow { id: string; status: string; expires_at: string; message_ids: string[] }
@@ -17,9 +17,13 @@ type Item = { id: string; verdict: unknown }
 function parseItems(v: unknown): Item[] | null {
   if (!Array.isArray(v) || v.length > MAX_REPORT_ITEMS) return null
   const out: Item[] = []
+  const seen = new Set<string>()
   for (const it of v) {
     if (typeof it !== 'object' || it === null || typeof (it as Item).id !== 'string' || !UUID_RE.test((it as Item).id)) return null
-    out.push({ id: (it as Item).id, verdict: (it as Item).verdict ?? null })
+    const id = (it as Item).id.toLowerCase() // UUID_RE không phân biệt hoa thường; DB lưu chữ thường
+    if (seen.has(id)) return null // trùng id trong một report = lỗi worker
+    seen.add(id)
+    out.push({ id, verdict: (it as Item).verdict ?? null })
   }
   return out
 }
@@ -70,7 +74,7 @@ export async function handleReport(body: Record<string, unknown>, d: AiDeps): Pr
     }
   }
 
-  if (body.final !== undefined && job) {
+  if (body.final !== undefined && live) {
     // Điều kiện status giữ cho idempotent: job đã done/expired thì không ghi đè.
     await db.from('ai_classify_jobs')
       .update({ status: JobStatus.Done, ended_at: d.now().toISOString(), stats: cleanStats(body.final) })

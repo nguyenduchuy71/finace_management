@@ -409,3 +409,22 @@ select t.check('(m1) race: J2 cũ -> 55000; J5 mới -> ok; J5 lần 2 -> 22023'
 select t.check('(m1) ... chỉ trừ đúng 1', ((select v::int from t.res where k = 'b_fence') - t.bal(:A)::int)::text, '1');
 select t.check('(m1) authenticated không gọi ai_apply_result (42501)', t.state('authenticated', :A,
   format($q$select ai_apply_result(%L, %L, '{}', 'final')$q$, :J1, :X1)), '42501');
+
+-- ===== 10. Dry-run không đốt lượt thử (migration 20261129130000, review phase 3 M1)
+delete from ai_classify_jobs; delete from unparsed_messages;
+insert into unparsed_messages(id,user_id,raw_text,reason,suggested_kind) values
+ ('aaaaaaaa-aaaa-4000-a000-000000000001',:A,'dr1','no_match','unknown');
+create or replace function t.claim_dry(count_attempt boolean) returns jsonb language plpgsql as $$
+declare r jsonb;
+begin
+  set local role service_role;
+  r := public.ai_claim_candidates(5, 200, 50, 14, 3, 30, 1000, 'test-model', count_attempt);
+  reset role;
+  return r;
+end $$;
+select t.check('claim dry-run (p_count_attempt=false) trả tin', t.cn(t.claim_dry(false)), '1');
+select t.check('... ai_attempts vẫn 0', (select ai_attempts::text from unparsed_messages where id = 'aaaaaaaa-aaaa-4000-a000-000000000001'), '0');
+delete from ai_classify_jobs;
+select t.check('claim thường (mặc định true) trả tin', t.cn(t.claim_dry(true)), '1');
+select t.check('... ai_attempts = 1', (select ai_attempts::text from unparsed_messages where id = 'aaaaaaaa-aaaa-4000-a000-000000000001'), '1');
+select t.check('chữ ký 8 tham số cũ đã bị DROP, chỉ còn 1 overload', (select count(*)::text from pg_proc where proname = 'ai_claim_candidates' and pronamespace = 'public'::regnamespace), '1');

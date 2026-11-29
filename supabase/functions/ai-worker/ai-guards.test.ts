@@ -66,3 +66,13 @@ Deno.test('C1 (qua guard): số dư nhãn lạ không đọc thành số tiền'
   assertFalse(amountInText('TK ****1234 -50,000 VND luc 10:00. So du cuoi: 7,654,321 VND', 7654321, D.Out))
   assertFalse(amountInText('Số dư khả dụng là 7.654.321 VND', 7654321, D.Out))
 })
+
+Deno.test('last4InText: số không dính chữ số khác, dạng xNNN không phân biệt hoa thường, null = bỏ qua', async () => {
+  const { last4InText } = await import('./ai-guards.ts')
+  assertEquals(last4InText('The ****1111 giao dich', '1111'), true)
+  assertEquals(last4InText('The ****2222 giao dich', '1111'), false)
+  assertEquals(last4InText('so 91111 xx', '1111'), false)
+  assertEquals(last4InText('TK ****X265 -430VND', 'x265'), true)
+  assertEquals(last4InText('TK ****0265', 'x265'), false)
+  assertEquals(last4InText('MoMo ban nhan 50,000', null), true)
+})

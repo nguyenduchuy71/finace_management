@@ -63,6 +63,6 @@ async function autowrite(c: ApplyCtx, d: Extract<Decision, { action: AiDecisionA
   const code = error.code === '22003' ? 'insufficient_credit' : `rpc_${error.code ?? 'unknown'}`
   console.error('ai-worker autowrite', error.code)
   // Lùi về nháp, ghi lý do vào failed_guards (mã, không nội dung).
-  await apply(db, jobId, msg.id, { ai_draft: { ...draft, failed_guards: [code], would_autowrite: false } }, 'amend')
-  return 'applied'
+  const amended = await apply(db, jobId, msg.id, { ai_draft: { ...draft, failed_guards: [code], would_autowrite: false } }, 'amend')
+  return amended === 'applied' ? 'applied' : 'error' // amend bị từ chối: nháp còn would_autowrite=true, không báo là đã xử lý
 }

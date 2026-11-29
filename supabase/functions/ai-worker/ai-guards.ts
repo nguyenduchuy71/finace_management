@@ -54,3 +54,13 @@ export function notPromo(raw: string): boolean {
   const k = classifyUnparsed(raw.normalize('NFC'))
   return k !== 'promo' && k !== 'card_reminder'
 }
+
+/**
+ * 4 ký tự cuối TK/thẻ của verdict phải có trong tin (số: không dính chữ số khác; dạng x265: so không phân biệt hoa thường).
+ * null = tin không có số TK (MoMo) -> không kiểm. Chặn model bịa last4 làm ghi nhầm sang TK/thẻ khác của user.
+ */
+export function last4InText(raw: string, last4: string | null): boolean {
+  if (last4 === null) return true
+  if (/^\d{4}$/.test(last4)) return new RegExp(`(?<!\\d)${last4}(?!\\d)`).test(raw)
+  return raw.toLowerCase().includes(last4.toLowerCase())
+}

@@ -1,5 +1,8 @@
 // Cấu hình ai-worker từ env (không hardcode). Thiếu AI_WORKER_SECRET = tính năng tắt (null).
 
+/** Trần verdict mỗi lần report; claimChunk bị kẹp theo đây để một lô claim luôn báo được trong một request. */
+export const MAX_REPORT_ITEMS = 20
+
 export interface AiConfig {
   secret: string
   autowriteEnabled: boolean // cờ server — TẮT cho tới khi qua gate precision
@@ -35,7 +38,7 @@ export function loadAiConfig(get: GetEnv): AiConfig | null {
     dryRun: flag(get, 'AI_DRY_RUN'),
     maxPerRun: int(get, 'AI_CLASSIFY_MAX_PER_RUN', 200, 1, 200),
     maxPerUser: int(get, 'AI_CLASSIFY_MAX_PER_USER', 50, 1, 200),
-    claimChunk: int(get, 'AI_CLAIM_CHUNK', 20, 1, 50),
+    claimChunk: int(get, 'AI_CLAIM_CHUNK', 20, 1, MAX_REPORT_ITEMS),
     maxClaimsPerHour: int(get, 'AI_CLAIM_MAX_PER_HOUR', 60, 1, 600),
     leaseMinutes: int(get, 'AI_CLAIM_LEASE_MINUTES', 90, 5, 240),
     windowDays: int(get, 'AI_CLASSIFY_WINDOW_DAYS', 7, 1, 30),

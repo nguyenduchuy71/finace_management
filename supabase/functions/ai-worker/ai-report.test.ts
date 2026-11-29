@@ -122,3 +122,33 @@ Deno.test('autowrite: user chưa bật cờ con -> chỉ nháp, không ghi', asy
   await handleAiWorker(report([{ id: M1, verdict: TX_VERDICT }]), depsWith(db, env))
   assertEquals(db.rpcCalls.some((c) => c.name === 'ai_resolve_unparsed'), false)
 })
+
+// ---- review phase 3
+Deno.test('(M5) autowrite: last4 model bịa không có trong tin -> nháp failed_guards [refs], KHÔNG gọi ai_resolve_unparsed', async () => {
+  const db = world(okRaw)
+  await handleAiWorker(report([{ id: M1, verdict: { ...TX_VERDICT, last4: '4242' } }]), depsWith(db, env))
+  assertEquals(db.rpcCalls.some((c) => c.name === 'ai_resolve_unparsed'), false)
+  assertEquals(((db.rpcCalls[0].args.p_patch as Record<string, any>).ai_draft).failed_guards, ['refs'])
+})
+
+Deno.test('(M6) autowrite: RPC lỗi rồi amend bị từ chối -> error, không báo autowrite', async () => {
+  const db = world(okRaw, {
+    ai_resolve_unparsed: () => ({ data: null, error: { code: '22003' } }),
+    ai_apply_result: (a) => ({ data: a.p_mode !== 'amend', error: null }),
+  })
+  const b = await (await handleAiWorker(report([{ id: M1, verdict: TX_VERDICT }]), depsWith(db, env))).json()
+  assertEquals([b.applied, b.errors, b.actions.autowrite], [0, 1, undefined])
+})
+
+Deno.test('(m1) final trên job hết lease -> không cập nhật job', async () => {
+  const db = world({ job: { expires_at: '2026-11-29T00:00:00+07:00' } })
+  await handleAiWorker(report([], { final: { elapsed_s: 1, processed: 0, actions: {} } }), depsWith(db))
+  assertEquals(db.updates.length, 0)
+})
+
+Deno.test('(m3) id trùng trong một report -> 400; (m4) id chữ hoa vẫn được nhận', async () => {
+  assertEquals((await handleAiWorker(report([{ id: M1, verdict: null }, { id: M1, verdict: null }]), depsWith(world()))).status, 400)
+  const db = world()
+  const b = await (await handleAiWorker(report([{ id: M1.toUpperCase(), verdict: PROMO_VERDICT }]), depsWith(db))).json()
+  assertEquals([b.applied, b.rejected], [1, 0])
+})

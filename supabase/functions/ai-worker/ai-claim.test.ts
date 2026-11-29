@@ -40,3 +40,11 @@ Deno.test('claim: 54000 -> 429; lỗi khác -> 500; model quá dài -> 400', asy
   assertEquals((await handleAiWorker(post({ action: 'claim' }), depsWith(mk('XX000')))).status, 500)
   assertEquals((await handleAiWorker(post({ action: 'claim', model: 'x'.repeat(101) }), depsWith(mk('54000')))).status, 400)
 })
+
+Deno.test('claim: dry-run -> p_count_attempt=false; chạy thật -> true (M1)', async () => {
+  for (const [env, want] of [[{ AI_DRY_RUN: 'true' }, false], [{}, true]] as const) {
+    const db = new FakeDb({}, {})
+    await handleAiWorker(post({ action: 'claim' }), depsWith(db, env))
+    assertEquals(db.rpcCalls[0].args.p_count_attempt, want)
+  }
+})

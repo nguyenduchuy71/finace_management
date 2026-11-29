@@ -23,6 +23,7 @@ export async function handleClaim(body: Record<string, unknown>, d: AiDeps): Pro
     p_lease_minutes: cfg.leaseMinutes,
     p_max_claims_per_hour: cfg.maxClaimsPerHour,
     p_model: model ?? null,
+    p_count_attempt: !cfg.dryRun, // dry-run chỉ đo: không đốt lượt thử
   })
   if (error) {
     if (error.code === '54000') return jsonResponse({ error: 'rate_limited' }, 429)

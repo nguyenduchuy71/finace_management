@@ -133,3 +133,8 @@ Deno.test('m3: regex transaction thì AI không hạ xuống BẤT KỲ loại n
     assertEquals(run({ verdict: pv, regexSuggested: 'transaction' }), { action: A.Suggest, suggestedKind: 'transaction', aiSuggested: false })
   }
 })
+
+Deno.test('last4 của model không có trong tin -> trượt refs (không autowrite sang TK/thẻ khác)', () => {
+  assertEquals(draftOf({ verdict: { ...verdict, last4: '4242' } }).failed_guards, [G.Refs])
+  assertEquals(run({ verdict: { ...verdict, last4: null } }).action, A.Autowrite) // MoMo: không có số TK -> không kiểm
+})

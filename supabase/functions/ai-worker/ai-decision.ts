@@ -2,7 +2,7 @@
 // Luật recall: regex nói `transaction` thì AI KHÔNG được hạ xuống promo (promo bị purge sau 7 ngày).
 
 import { detectInternalTransfer, normalizeOwnerNames, normalizeVN } from '../parse-transaction/internal-transfer.ts'
-import { amountInText, dateWithin, notPromo } from './ai-guards.ts'
+import { amountInText, dateWithin, last4InText, notPromo } from './ai-guards.ts'
 import { signedAmount } from './ai-verdict.ts'
 import {
   AiDecisionAction, AiGuard, type AiTx, type AiVerdict, type Decision, type Refs, type SuggestedKind,
@@ -63,7 +63,7 @@ export function decide(i: DecideInput): Decision {
   const failed: AiGuard[] = []
   if (!amountInText(i.raw, Math.abs(amount), v.direction)) failed.push(AiGuard.Amount)
   if (!dateWithin(transaction_date, i.receivedAt, i.cfg.dateWindowDays)) failed.push(AiGuard.Date)
-  if (!i.refs) failed.push(AiGuard.Refs)
+  if (!i.refs || !last4InText(i.raw, v.last4)) failed.push(AiGuard.Refs)
   if (!notPromo(i.raw)) failed.push(AiGuard.Promo)
   if (!i.userAutowrite) failed.push(AiGuard.UserAutowriteOff)
   if (!i.cfg.autowriteEnabled) failed.push(AiGuard.AutowriteDisabled)
