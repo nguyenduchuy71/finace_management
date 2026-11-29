@@ -189,16 +189,16 @@ select t.check('claim #1, #2 ok; #3 vượt p_max_claims_per_hour=2 -> 54000', t
 delete from ai_classify_jobs; delete from unparsed_messages;
 
 -- ===== 6. ai_resolve_unparsed
-insert into unparsed_messages(id,user_id,raw_text,reason,suggested_kind,ai_classified_at) values
- ('aaaaaaaa-5555-4000-a000-000000000001',:A,'r1','no_match','unknown',now()),
- ('aaaaaaaa-5555-4000-a000-000000000002',:A,'r2','no_match','unknown',now()),
- ('aaaaaaaa-5555-4000-a000-000000000003',:A,'r3','no_match','unknown',now()),
- ('aaaaaaaa-5555-4000-a000-000000000004',:A,'r4','no_match','unknown',now()),
- ('aaaaaaaa-5555-4000-a000-000000000005',:A,'r5','no_match','unknown',now()),
- ('cccccccc-5555-4000-a000-000000000001',:C,'c1','no_match','unknown',now()),
- ('dddddddd-5555-4000-a000-000000000001',:D,'d1','no_match','unknown',now()),
- ('55555555-5555-4000-a000-000000000001',:S,'s1','no_match','unknown',now()),
- ('eeeeeeee-5555-4000-a000-000000000001',:E,'e1','no_match','unknown',now());
+insert into unparsed_messages(id,user_id,raw_text,reason,suggested_kind,ai_classified_at,ai_kind) values
+ ('aaaaaaaa-5555-4000-a000-000000000001',:A,'r1','no_match','unknown',now(),'transaction'),
+ ('aaaaaaaa-5555-4000-a000-000000000002',:A,'r2','no_match','unknown',now(),'transaction'),
+ ('aaaaaaaa-5555-4000-a000-000000000003',:A,'r3','no_match','unknown',now(),'transaction'),
+ ('aaaaaaaa-5555-4000-a000-000000000004',:A,'r4','no_match','unknown',now(),'transaction'),
+ ('aaaaaaaa-5555-4000-a000-000000000005',:A,'r5','no_match','unknown',now(),'transaction'),
+ ('cccccccc-5555-4000-a000-000000000001',:C,'c1','no_match','unknown',now(),'transaction'),
+ ('dddddddd-5555-4000-a000-000000000001',:D,'d1','no_match','unknown',now(),'transaction'),
+ ('55555555-5555-4000-a000-000000000001',:S,'s1','no_match','unknown',now(),'transaction'),
+ ('eeeeeeee-5555-4000-a000-000000000001',:E,'e1','no_match','unknown',now(),'transaction');
 select t.check('autowrite tắt (user C) -> 42501, không trừ, tin còn mở', t.airs(:C, 'cccccccc-5555-4000-a000-000000000001', 'normal', t.txc(:C))
   || t.bal(:C) || (select resolved::text from unparsed_messages where id = 'cccccccc-5555-4000-a000-000000000001'), '42501' || '100' || 'false');
 select t.check('kind ngoài normal/internal_transfer -> 22023', t.airs(:A, 'aaaaaaaa-5555-4000-a000-000000000001', 'promo')
@@ -211,7 +211,7 @@ select t.check('hết credit -> 22003, tin vẫn mở, ai_resolved_at null', t.a
   || (select (not resolved and ai_resolved_at is null)::text from unparsed_messages where id = 'dddddddd-5555-4000-a000-000000000001'), '22003true');
 select t.check('user bị khoá -> 42501, tin vẫn mở', t.airs(:S, '55555555-5555-4000-a000-000000000001', 'normal', t.txc(:S))
   || (select (not resolved)::text from unparsed_messages where id = '55555555-5555-4000-a000-000000000001'), '42501true');
-select t.check('tin của người khác -> P0002', t.airs(:A, 'cccccccc-5555-4000-a000-000000000001', 'normal', t.txc(:A)), 'P0002');
+select t.check('tin của người khác -> 22023 (M1 lọc theo user trước khi ghi)', t.airs(:A, 'cccccccc-5555-4000-a000-000000000001', 'normal', t.txc(:A)), '22023');
 
 -- ===== 7. undo_ai_resolution (mỗi hành động ghi một câu lệnh riêng; đọc trạng thái ở câu sau)
 create table t.res(k text primary key, v text);
@@ -250,10 +250,79 @@ select t.check('... không có dòng refund, tin mở', t.bal(:E) || (select cou
   || (select (not resolved)::text from unparsed_messages where id = 'eeeeeeee-5555-4000-a000-000000000001'), '100' || '0' || 'true');
 
 -- trigger: client tự set_config vẫn không mở lại được tin resolved
-select t.check('authenticated set app.ai_undo=on rồi mở lại tin resolved -> 22023, tin vẫn resolved', t.state('authenticated', :A,
+select t.check('(review M2) authenticated tự set app.ai_undo=on rồi mở lại tin resolved -> 22023, tin vẫn resolved', t.state('authenticated', :A,
   $q$do $d$ begin perform set_config('app.ai_undo', 'on', true);
      update unparsed_messages set resolved = false, kind = null, transaction_id = null
       where id = 'aaaaaaaa-5555-4000-a000-000000000005'; end $d$$q$)
   || (select resolved::text from unparsed_messages where id = 'aaaaaaaa-5555-4000-a000-000000000005'), '22023true');
 select t.check('không có GUC, service_role cũng không mở lại được tin resolved (22023)', t.state('service_role', null,
   $q$update unparsed_messages set resolved = false, kind = null, transaction_id = null where id = 'aaaaaaaa-5555-4000-a000-000000000005'$q$), '22023');
+select t.check('(review M2) service_role chỉ đặt ai_undone_at mà không gỡ ai_resolved_at -> 22023', t.state('service_role', null,
+  $q$update unparsed_messages set resolved = false, kind = null, transaction_id = null, ai_undone_at = now() where id = 'aaaaaaaa-5555-4000-a000-000000000005'$q$), '22023');
+
+-- ===== 8. Review fixes (migration 20261129110000)
+-- M1: hợp đồng phân loại
+insert into unparsed_messages(id,user_id,raw_text,reason,suggested_kind,ai_classified_at,ai_kind) values
+ ('aaaaaaaa-6666-4000-a000-000000000001',:A,'u1','no_match','unknown',null,null),
+ ('aaaaaaaa-6666-4000-a000-000000000002',:A,'u2','no_match','unknown',now(),'promo'),
+ ('aaaaaaaa-6666-4000-a000-000000000003',:A,'u3','no_account','unknown',now(),'transaction'),
+ ('aaaaaaaa-6666-4000-a000-000000000004',:A,'u4','no_match','unknown',now(),'transaction');
+select t.check('(M1) tin chưa phân loại -> 22023', t.airs(:A, 'aaaaaaaa-6666-4000-a000-000000000001', 'normal', t.txc(:A)), '22023');
+select t.check('(M1) ai_kind = promo -> 22023', t.airs(:A, 'aaaaaaaa-6666-4000-a000-000000000002', 'normal', t.txc(:A)), '22023');
+select t.check('(M1) reason no_account -> 22023', t.airs(:A, 'aaaaaaaa-6666-4000-a000-000000000003', 'normal', t.txc(:A)), '22023');
+select t.check('(M1) 3 ca trên không trừ credit, không tạo giao dịch từ chúng', (select count(*)::text from unparsed_messages
+  where id::text like 'aaaaaaaa-6666%' and resolved), '0');
+
+-- ghi 2 lần: lần 2 -> 22023, chỉ trừ 1
+insert into t.res values ('b_dbl', t.bal(:A));
+select t.check('u4 ghi AI lần 1 ok', t.airs(:A, 'aaaaaaaa-6666-4000-a000-000000000004', 'normal', t.txc(:A)), 'ok');
+select t.check('ghi AI lần 2 (ví dụ lease reclaim) -> 22023, chỉ trừ đúng 1', t.airs(:A, 'aaaaaaaa-6666-4000-a000-000000000004', 'normal', t.txc(:A))
+  || ((select v::int from t.res where k = 'b_dbl') - t.bal(:A)::int)::text, '220231');
+
+-- C1: user xoá giao dịch AI ghi, rồi Hoàn tác
+insert into unparsed_messages(id,user_id,raw_text,reason,suggested_kind,ai_classified_at,ai_kind) values
+ ('aaaaaaaa-7777-4000-a000-000000000001',:A,'k1','no_match','unknown',now(),'transaction');
+insert into t.res values ('b_c1', t.bal(:A));
+select t.check('k1 ghi AI ok', t.airs(:A, 'aaaaaaaa-7777-4000-a000-000000000001', 'normal', t.txc(:A)), 'ok');
+create table t.k1 as select ai_tx_id as id from unparsed_messages where id = 'aaaaaaaa-7777-4000-a000-000000000001';
+select t.check('ai_tx_id được lưu = transaction_id', (select (ai_tx_id = transaction_id and ai_tx_id is not null)::text from unparsed_messages
+  where id = 'aaaaaaaa-7777-4000-a000-000000000001'), 'true');
+select t.check('authenticated xoá giao dịch AI ghi -> ok', t.state('authenticated', :A,
+  format($q$delete from transactions where id = %L$q$, (select id from t.k1))), 'ok');
+select t.check('... tin còn resolved, transaction_id null, ai_tx_id còn (không FK)', (select (resolved and transaction_id is null and ai_tx_id is not null)::text
+  from unparsed_messages where id = 'aaaaaaaa-7777-4000-a000-000000000001'), 'true');
+select t.check('undo sau khi user đã xoá giao dịch -> true (vẫn hoàn credit)', t.undo(:A, (select id from t.k1)), 'true');
+select t.check('... số dư về như trước, đúng 1 refund, tin mở lại', ((select v::int from t.res where k = 'b_c1') - t.bal(:A)::int)::text
+  || (select count(*)::text from credit_ledger where kind = 'refund' and ref = (select id::text from t.k1))
+  || (select (not resolved and ai_tx_id is null and ai_undone_at is not null)::text from unparsed_messages where id = 'aaaaaaaa-7777-4000-a000-000000000001'), '0' || '1' || 'true');
+select t.check('undo lần 2 -> P0002, không refund thêm', t.undo(:A, (select id from t.k1))
+  || (select count(*)::text from credit_ledger where kind = 'refund' and ref = (select id::text from t.k1)), 'P0002' || '1');
+select t.check('ghi AI lại lần 2 trên tin đã mở lại -> tx MỚI, undo -> refund ref khác', t.airs(:A, 'aaaaaaaa-7777-4000-a000-000000000001', 'normal', t.txc(:A)), 'ok');
+select t.check('... undo tx mới -> true', t.undo(:A, (select ai_tx_id from unparsed_messages where id = 'aaaaaaaa-7777-4000-a000-000000000001')), 'true');
+select t.check('... 2 dòng refund phân biệt cho 2 lần ghi (k1)', (select count(distinct ref)::text from credit_ledger
+  where kind = 'refund' and user_id = :A and ref <> all (select id::text from t.tx1)), '2');
+
+-- M3: user bị khoá không undo được
+update user_settings set ai_classify_enabled = true, ai_autowrite_enabled = true where user_id = :F;
+insert into unparsed_messages(id,user_id,raw_text,reason,suggested_kind,ai_classified_at,ai_kind) values
+ ('f1f1f1f1-7777-4000-a000-000000000001',:F,'f','no_match','unknown',now(),'transaction');
+select t.check('F ghi AI ok', t.airs(:F, 'f1f1f1f1-7777-4000-a000-000000000001', 'normal', t.txc(:F)), 'ok');
+update user_settings set suspended_at = now() where user_id = :F;
+select t.check('(M3) user bị khoá undo -> 42501, giao dịch còn, tin còn resolved', t.undo(:F, (select ai_tx_id from unparsed_messages where id = 'f1f1f1f1-7777-4000-a000-000000000001'))
+  || (select count(*)::text from transactions where user_id = :F)
+  || (select resolved::text from unparsed_messages where id = 'f1f1f1f1-7777-4000-a000-000000000001'), '42501' || '1' || 'true');
+update user_settings set suspended_at = null where user_id = :F;
+select t.check('... gỡ khoá -> undo ok', t.undo(:F, (select ai_tx_id from unparsed_messages where id = 'f1f1f1f1-7777-4000-a000-000000000001')), 'true');
+
+-- Cửa sổ: kẹp 1..30, null = 7
+insert into unparsed_messages(id,user_id,raw_text,reason,suggested_kind,ai_classified_at,ai_kind) values
+ ('aaaaaaaa-8888-4000-a000-000000000001',:A,'w1','no_match','unknown',now(),'transaction'),
+ ('aaaaaaaa-8888-4000-a000-000000000002',:A,'w2','no_match','unknown',now(),'transaction');
+select t.check('w1, w2 ghi AI ok', t.airs(:A, 'aaaaaaaa-8888-4000-a000-000000000001', 'normal', t.txc(:A))
+  || t.airs(:A, 'aaaaaaaa-8888-4000-a000-000000000002', 'normal', t.txc(:A)), 'okok');
+update unparsed_messages set ai_resolved_at = now() - interval '10 days' where id = 'aaaaaaaa-8888-4000-a000-000000000001';
+update unparsed_messages set ai_resolved_at = now() - interval '40 days' where id = 'aaaaaaaa-8888-4000-a000-000000000002';
+select t.check('cửa sổ 0 (kẹp 1) / null (mặc định 7) với tin 10 ngày -> 55000', t.undo(:A, (select ai_tx_id from unparsed_messages where id = 'aaaaaaaa-8888-4000-a000-000000000001'), 0)
+  || t.undo(:A, (select ai_tx_id from unparsed_messages where id = 'aaaaaaaa-8888-4000-a000-000000000001'), null), '5500055000');
+select t.check('cửa sổ 31 (kẹp 30) với tin 40 ngày -> 55000', t.undo(:A, (select ai_tx_id from unparsed_messages where id = 'aaaaaaaa-8888-4000-a000-000000000002'), 31), '55000');
+select t.check('cửa sổ 31 (kẹp 30) với tin 10 ngày -> true', t.undo(:A, (select ai_tx_id from unparsed_messages where id = 'aaaaaaaa-8888-4000-a000-000000000001'), 31), 'true');
