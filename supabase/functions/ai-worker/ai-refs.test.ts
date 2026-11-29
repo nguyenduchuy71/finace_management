@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.203.0/assert/mod.ts'
-import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.115.0'
 import { resolveAiRefs } from './ai-refs.ts'
 import { AiDirection, type AiVerdict } from './ai-types.ts'
 

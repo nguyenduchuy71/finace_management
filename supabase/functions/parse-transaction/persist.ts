@@ -1,6 +1,6 @@
 // Truy cập DB của parse-transaction: chống trùng, ghi giao dịch, ghi hộp tin chưa phân loại.
 
-import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.115.0'
 import { classifyUnparsed } from './classify-unparsed.ts'
 import { ingestParsed } from './credit-ingest.ts'
 import { resolveRefs, type Refs } from './ingest.ts'

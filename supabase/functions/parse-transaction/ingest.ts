@@ -3,7 +3,7 @@
 // làm tham số để script chạy ngoài edge runtime dùng lại đúng logic này. Ghi giao dịch KHÔNG nằm ở đây:
 // mọi insert đi qua credit-ingest.ts (RPC ingest_transaction) để trừ credit nguyên tử.
 
-import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.115.0'
 import { parsers } from './parsers.ts'
 import { withKind } from './internal-transfer.ts'
 import type { ParsedTransaction } from './types.ts'

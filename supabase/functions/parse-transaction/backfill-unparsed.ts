@@ -20,7 +20,7 @@
 // Chạy lại nhiều lần an toàn: tin đã resolved bị bỏ qua; nếu giao dịch cùng raw_text đã
 // tồn tại (lần trước insert xong nhưng update tin lỗi) thì liên kết thay vì insert lần 2.
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { createClient } from 'npm:@supabase/supabase-js@2.115.0'
 import { normalizeInput } from './helpers.ts'
 import { parseOwnerNames } from './internal-transfer.ts'
 import { classifyUnparsed } from './classify-unparsed.ts'

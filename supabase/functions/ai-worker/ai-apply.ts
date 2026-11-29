@@ -1,7 +1,7 @@
 // Áp dụng một Decision lên tin. Mọi ghi đi qua RPC có lease fencing (ai_apply_result / ai_resolve_unparsed):
 // worker cũ / tin đã xử lý -> false/55000, không đổi gì. Không log nội dung.
 
-import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.115.0'
 import type { AiConfig } from './ai-config.ts'
 import { AiDecisionAction, type AiDraft, type AiTx, type AiVerdict, type Decision, type SuggestedKind } from './ai-types.ts'
 import type { ApplyOutcome, MessageRow } from './ai-worker-types.ts'

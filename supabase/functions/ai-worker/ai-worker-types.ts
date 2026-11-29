@@ -1,6 +1,6 @@
 // Kiểu dùng chung của tầng edge (handler / claim / report / apply). Logic thuần nằm ở ai-*.ts khác.
 
-import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.115.0'
 import type { AiConfig } from './ai-config.ts'
 import type { AiVerdict, Refs } from './ai-types.ts'
 

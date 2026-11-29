@@ -10,7 +10,7 @@
 //   raw_app_meta_data || '{"role":"admin"}' where email = '...';
 
 import { serve } from 'https://deno.land/std@0.203.0/http/server.ts'
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { createClient } from 'npm:@supabase/supabase-js@2.115.0'
 import { bearerToken, CORS_HEADERS as CORS, jsonResponse, readJsonBody } from '../_shared/http.ts'
 import { requireAdmin } from './admin-auth.ts'
 import { handleAction, type AdminDeps, type AuthUser } from './admin-actions.ts'

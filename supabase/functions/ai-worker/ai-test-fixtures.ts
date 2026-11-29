@@ -1,6 +1,6 @@
 // Fake supabase-js tối thiểu cho test handler (không chạm DB): bảng trong bộ nhớ + RPC tiêm.
 
-import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.115.0'
 import { loadAiConfig, type AiConfig } from './ai-config.ts'
 import type { AiDeps } from './ai-worker-types.ts'
 

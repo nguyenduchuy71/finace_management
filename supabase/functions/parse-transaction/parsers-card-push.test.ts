@@ -4,7 +4,7 @@
 //         denoland/deno:2.1.4 test --allow-all parsers-card-push.test.ts
 
 import { assert, assertEquals, assertMatch } from 'https://deno.land/std@0.203.0/assert/mod.ts'
-import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.115.0'
 import { parsers } from './parsers.ts'
 import { isContentFree, isOtp, parseNotification } from './ingest.ts'
 import { PROMO_RETENTION_DAYS, purgeStalePromos } from './unparsed-retention.ts'

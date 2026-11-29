@@ -7,7 +7,7 @@
 // Chạy ngay trong edge function mỗi lần lưu tin vào hộp, không dùng pg_cron: production chưa bật extension này,
 // và hộp chỉ phình ra đúng lúc có tin mới.
 
-import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.115.0'
 
 export const PROMO_RETENTION_DAYS = 7
 

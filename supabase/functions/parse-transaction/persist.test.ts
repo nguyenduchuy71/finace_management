@@ -1,6 +1,6 @@
 // M3: TK/thẻ bị xoá giữa resolveRefs và RPC ingest_transaction (P0002 / 23503) -> tin vào hộp tin (no_account), KHÔNG 500.
 import { assertEquals, assertRejects } from 'https://deno.land/std@0.203.0/assert/mod.ts'
-import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.115.0'
 import { createIngestStore } from './persist.ts'
 import type { ParsedTransaction } from './types.ts'
 
