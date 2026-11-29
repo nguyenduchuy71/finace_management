@@ -98,10 +98,15 @@ describe('mapAiDraft (ai_draft jsonb -> AiDraft)', () => {
     expect(mapAiDraft(undefined)).toBeNull()
   })
 
-  it('nháp hỏng (amount 0, kind lạ, ngày thiếu offset, category lạ) -> null, không ném', () => {
+  it('nháp hỏng (amount 0, kind lạ, ngày thiếu offset) -> null, không ném', () => {
     expect(mapAiDraft({ ...RAW, amount: 0 })).toBeNull()
     expect(mapAiDraft({ ...RAW, kind: 'cashback' })).toBeNull()
     expect(mapAiDraft({ ...RAW, transaction_date: '2026-10-20T17:32:00' })).toBeNull()
-    expect(mapAiDraft({ ...RAW, category: 'Linh tinh' })).toBeNull()
+  })
+
+  it('category lạ chỉ bị bỏ, phần còn lại của nháp vẫn dùng được', () => {
+    const d = mapAiDraft({ ...RAW, category: 'Linh tinh' })
+    expect(d).toMatchObject({ amount: -79000, accountId: '22222222-2222-4222-8222-222222222222' })
+    expect(d?.category).toBeUndefined()
   })
 })

@@ -10,9 +10,9 @@ export function LegalValue({ value }: { value: string }) {
   return <mark className="rounded bg-warning/30 px-1 font-semibold text-foreground">{LEGAL_PLACEHOLDER}</mark>
 }
 
-export function LegalSection({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
+export function LegalSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section id={id} className="space-y-2 scroll-mt-4">
+    <section className="space-y-2 scroll-mt-4">
       <h2 className="heading-h3">{title}</h2>
       {children}
     </section>

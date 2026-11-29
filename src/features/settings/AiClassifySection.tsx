@@ -1,3 +1,4 @@
+import { AI_UNDO_WINDOW_DAYS } from '@/config/ai-config'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Sparkles } from 'lucide-react'
@@ -41,7 +42,7 @@ function AiClassifyForm({ settings }: { settings: UserSettings }) {
         <span>
           <span className="font-medium">Cho phép AI tự ghi giao dịch</span>
           <span className="block text-xs text-muted-foreground">
-            Giao dịch do AI ghi vẫn tính 1 credit và có thể hoàn tác trong 7 ngày (xoá giao dịch đó là hoàn tác).
+            Giao dịch do AI ghi vẫn tính 1 credit. Bấm nhãn AI trên giao dịch để hoàn tác; xoá thẻ/tài khoản cũng hoàn credit cho giao dịch AI trong {AI_UNDO_WINDOW_DAYS} ngày.
           </span>
         </span>
       </label>

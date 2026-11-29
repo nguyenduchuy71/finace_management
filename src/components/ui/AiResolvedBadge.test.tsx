@@ -65,4 +65,28 @@ describe('AiResolvedBadge', () => {
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: /Hoàn tác \(hoàn 1 credit\)/ }))
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Đã quá thời hạn hoàn tác giao dịch do AI ghi.'))
   })
+
+  it('refunded=false -> toast không nhắc hoàn credit', async () => {
+    vi.mocked(undoAiTransaction).mockResolvedValue(false)
+    mount(daysAgo(1))
+    fireEvent.click(screen.getByRole('button', { name: /hoàn tác/i }))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: /Hoàn tác \(hoàn 1 credit\)/ }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Đã hoàn tác. Tin đã quay lại hộp.'))
+  })
+
+  it('đang hoàn tác: nhãn bị khoá, bấm lần 2 không gọi undo thêm (không có lỗi 404 sau thành công)', async () => {
+    let finish: (v: boolean) => void = () => {}
+    vi.mocked(undoAiTransaction).mockReturnValue(new Promise<boolean>((r) => { finish = r }))
+    mount(daysAgo(1))
+    const badge = screen.getByRole('button', { name: /hoàn tác/i })
+    fireEvent.click(badge)
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: /Hoàn tác \(hoàn 1 credit\)/ }))
+    await waitFor(() => expect(badge).toBeDisabled())
+    fireEvent.click(badge)
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(undoAiTransaction).toHaveBeenCalledTimes(1)
+    finish(true)
+    await waitFor(() => expect(toast.success).toHaveBeenCalled())
+    expect(toast.error).not.toHaveBeenCalled()
+  })
 })

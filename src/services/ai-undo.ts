@@ -38,3 +38,31 @@ export async function undoAiTransaction(transactionId: string): Promise<boolean>
   }
   return parsed.data.refunded
 }
+
+/** Nguồn bị xoá: đúng một trong thẻ / tài khoản. */
+export type AiUndoSource = { cardId: string } | { accountId: string }
+
+/**
+ * Trước khi xoá thẻ / TK: hoàn tác mọi giao dịch AI ghi còn trong cửa sổ của nguồn đó (hoàn 1 credit mỗi giao dịch,
+ * tin quay lại hộp). delete_* của user không ghi được sổ cái nên phải đi qua edge function. Trả số credit đã hoàn.
+ */
+export async function undoAiForSource(source: AiUndoSource): Promise<number> {
+  let res: { data: unknown; error: unknown }
+  try {
+    res = await supabase.functions.invoke('resolve-unparsed', {
+      body: {
+        action: 'undo_ai_for_source',
+        ...('cardId' in source ? { card_id: source.cardId } : { account_id: source.accountId }),
+      },
+    })
+  } catch (e) {
+    throw await toUndoError(e)
+  }
+  if (res.error) throw await toUndoError(res.error)
+  const parsed = z.object({ refunded: z.number().int().min(0) }).safeParse(res.data)
+  if (!parsed.success) {
+    console.error('[undo_ai_for_source] invalid response', parsed.error.issues)
+    throw { code: 'invalid_response', message: 'Phản hồi không đúng định dạng. Vui lòng thử lại.' } satisfies ApiError
+  }
+  return parsed.data.refunded
+}

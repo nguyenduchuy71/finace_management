@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import React from 'react'
 
+vi.mock('@/services/ai-undo', () => ({ undoAiForSource: vi.fn().mockResolvedValue(0) }))
 vi.mock('@/services/credit-card-mutations', () => ({
   createCreditCard: vi.fn(),
   updateCreditCard: vi.fn(),
@@ -11,7 +12,7 @@ vi.mock('@/services/credit-card-mutations', () => ({
   countCardTransactions: vi.fn(),
 }))
 vi.mock('@/services/accounts', () => ({ getUnlinkedCount: vi.fn() }))
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }))
 
 import { countCardTransactions, deleteCreditCard } from '@/services/credit-card-mutations'
 import { useFilterStore } from '@/stores/filterStore'

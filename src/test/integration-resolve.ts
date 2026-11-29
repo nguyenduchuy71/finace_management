@@ -36,7 +36,8 @@ export async function resolveViaRpc(
  */
 export async function restoreCreditAfterTest(admin: SupabaseClient, userId: string, txIds: string[]): Promise<void> {
   if (txIds.length) {
-    const { error } = await admin.from('credit_ledger').delete().eq('user_id', userId).eq('kind', 'usage').in('ref', txIds)
+    // refund: Hoàn tác AI / xoá nguồn hoàn credit cho chính các giao dịch này (ref = id giao dịch).
+    const { error } = await admin.from('credit_ledger').delete().eq('user_id', userId).in('kind', ['usage', 'refund']).in('ref', txIds)
     if (error) throw error
   }
   const { data, error } = await admin.from('credit_ledger').select('delta').eq('user_id', userId)

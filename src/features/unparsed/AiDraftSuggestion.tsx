@@ -18,12 +18,14 @@ interface Props {
 
 /** Khối "AI gợi ý" trên một tin: tóm tắt nháp + Xác nhận 1 chạm (hoặc Xem & ghi khi thiếu/không rõ TK/thẻ). */
 export function AiDraftSuggestion({ draft, disabled, onConfirm, onReview }: Props) {
-  const accounts = useAccounts().data?.data
-  const cards = useCreditCards().data?.data
-  const confirmable = isDraftConfirmable(draft)
-  const account = accounts?.find((a) => a.id === draft.accountId)
-  const card = cards?.find((c) => c.id === draft.cardId)
-  const source = account ? `${account.bankName} ${account.accountNumber}`
+  const accountsQ = useAccounts()
+  const cardsQ = useCreditCards()
+  const loading = accountsQ.isPending || cardsQ.isPending
+  const account = accountsQ.data?.data.find((a) => a.id === draft.accountId)
+  const card = cardsQ.data?.data.find((c) => c.id === draft.cardId)
+  // Xác nhận 1 chạm chỉ khi nguồn tiền của nháp còn tồn tại (đã bị xoá -> "Xem & ghi" để chọn lại, tránh 409 account_gone).
+  const confirmable = isDraftConfirmable(draft) && Boolean(account ?? card)
+  const source = loading ? 'đang tải tài khoản/thẻ…' : account ? `${account.bankName} ${account.accountNumber}`
     : card ? `${card.bankName} ${card.cardName} ${card.cardNumber}`
     : 'chưa rõ tài khoản/thẻ'
 
@@ -37,7 +39,9 @@ export function AiDraftSuggestion({ draft, disabled, onConfirm, onReview }: Prop
         <span>· {source}</span>
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        {confirmable ? (
+        {loading ? (
+          <Button size="sm" disabled>Đang tải…</Button>
+        ) : confirmable ? (
           <Button size="sm" onClick={onConfirm} disabled={disabled}>Xác nhận</Button>
         ) : (
           <Button size="sm" onClick={onReview} disabled={disabled}>Xem &amp; ghi</Button>

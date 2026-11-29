@@ -1,5 +1,5 @@
 -- Kiểm tra migration 20261129100000_ai_unparsed_classifier.sql (AI nightly classifier: cờ user, cột ai_*, bảng job,
--- ai_claim_candidates, ai_resolve_unparsed, undo_ai_resolution, ngoại lệ guard_unparsed_update).
+-- ai_claim_candidates, ai_resolve_unparsed, undo_ai_resolution, ngoại lệ guard_unparsed_update, undo_ai_for_source).
 --
 -- Chạy trên Postgres 17 TẠM (không đụng stack Supabase đang chạy):
 --   docker run -d --rm --name scratch-pg17 -e POSTGRES_PASSWORD=x postgres:17-alpine
@@ -428,3 +428,50 @@ delete from ai_classify_jobs;
 select t.check('claim thường (mặc định true) trả tin', t.cn(t.claim_dry(true)), '1');
 select t.check('... ai_attempts = 1', (select ai_attempts::text from unparsed_messages where id = 'aaaaaaaa-aaaa-4000-a000-000000000001'), '1');
 select t.check('chữ ký 8 tham số cũ đã bị DROP, chỉ còn 1 overload', (select count(*)::text from pg_proc where proname = 'ai_claim_candidates' and pronamespace = 'public'::regnamespace), '1');
+
+-- ===== 11. undo_ai_for_source (migration 20261129140000, review phase 4-6 M1): xoá thẻ/TK hoàn credit AI trong cửa sổ
+\set A2 '\'aaaaaaaa-0000-4000-a000-0000000000a2\'::uuid'
+insert into credit_cards(id,user_id,bank_name,card_name,card_number,card_type,statement_date,payment_due_date)
+values (:A2, :A, 'OCB', 'c2', '****9587', 'visa', 5, 25);
+update user_settings set ai_classify_enabled = true, ai_autowrite_enabled = true where user_id in (:A, :B);
+delete from unparsed_messages;
+insert into unparsed_messages(id,user_id,raw_text,reason,suggested_kind,ai_classified_at,ai_kind) values
+ ('aaaaaaaa-b001-4000-a000-000000000001',:A,'s1','no_match','unknown',now(),'transaction'),
+ ('aaaaaaaa-b001-4000-a000-000000000002',:A,'s2','no_match','unknown',now(),'transaction'),
+ ('aaaaaaaa-b001-4000-a000-000000000003',:A,'s3','no_match','unknown',now(),'transaction'),
+ ('bbbbbbbb-b001-4000-a000-000000000001',:B,'sb','no_match','unknown',now(),'transaction');
+select t.check('(M1) setup: A ghi AI 2 giao dịch trên thẻ A, 1 trên thẻ A2; B 1 trên thẻ B', t.airs(:A, 'aaaaaaaa-b001-4000-a000-000000000001', 'normal', t.txc(:A))
+  || t.airs(:A, 'aaaaaaaa-b001-4000-a000-000000000002', 'normal', t.txc(:A))
+  || t.airs(:A, 'aaaaaaaa-b001-4000-a000-000000000003', 'normal', t.txc(:A2))
+  || t.airs(:B, 'bbbbbbbb-b001-4000-a000-000000000001', 'normal', t.txc(:B)), 'okokokok');
+-- tin s2 đã quá cửa sổ 7 ngày
+update unparsed_messages set ai_resolved_at = now() - interval '10 days' where id = 'aaaaaaaa-b001-4000-a000-000000000002';
+create table t.b11 as select t.bal(:A)::int as a, t.bal(:B)::int as b, (select count(*) from credit_ledger where kind = 'refund' and user_id = :A)::int as r;
+create or replace function t.src(uid uuid, card uuid, acct uuid, days int default 7) returns text language plpgsql as $$
+declare r text;
+begin
+  set local role service_role;
+  begin r := public.undo_ai_for_source(uid, card, acct, days)::text; exception when others then r := sqlstate; end;
+  reset role;
+  return r;
+end $$;
+select t.check('(M1) authenticated không gọi được (42501)', t.state('authenticated', :A,
+  $$select undo_ai_for_source(auth.uid(), 'aaaaaaaa-0000-4000-a000-0000000000a1', null, 7)$$), '42501');
+select t.check('(M1) thiếu/đủ cả card+account -> 22023', t.src(:A, null, null) || t.src(:A, :A, :A), '2202322023');
+select t.check('(M1) thẻ của user khác -> 0, giao dịch của B còn nguyên', t.src(:A, :B, null)
+  || (select count(*)::text from transactions where user_id = :B)
+  || (select (resolved and ai_resolved_at is not null)::text from unparsed_messages where id = 'bbbbbbbb-b001-4000-a000-000000000001'), '0' || '1' || 'true');
+select t.check('(M1) thẻ A: hoàn đúng 1 (s1 trong cửa sổ; s2 quá hạn không hoàn)', t.src(:A, :A, null), '1');
+select t.check('(M1) ... số dư A +1, đúng 1 dòng refund, s1 mở lại', (t.bal(:A)::int - (select a from t.b11))::text
+  || ((select count(*) from credit_ledger where kind = 'refund' and user_id = :A)::int - (select r from t.b11))::text
+  || (select (not resolved and ai_tx_id is null and ai_undone_at is not null)::text from unparsed_messages where id = 'aaaaaaaa-b001-4000-a000-000000000001'), '1' || '1' || 'true');
+select t.check('(M1) s2 quá hạn nguyên trạng (còn resolved, giao dịch còn); thẻ A2 chưa đụng', (select (resolved and ai_resolved_at is not null)::text from unparsed_messages where id = 'aaaaaaaa-b001-4000-a000-000000000002')
+  || (select (resolved and ai_resolved_at is not null)::text from unparsed_messages where id = 'aaaaaaaa-b001-4000-a000-000000000003'), 'truetrue');
+select t.check('(M1) idempotent: gọi lại thẻ A -> 0, không refund thêm', t.src(:A, :A, null)
+  || ((select count(*) from credit_ledger where kind = 'refund' and user_id = :A)::int - (select r from t.b11))::text, '0' || '1');
+select t.check('(M1) thẻ A2 -> 1; B không đổi số dư', t.src(:A, :A2, null) || (t.bal(:B)::int - (select b from t.b11))::text, '1' || '0');
+update user_settings set suspended_at = now() where user_id = :B;
+select t.check('(M1) user bị khoá -> 42501', t.src(:B, :B, null), '42501');
+update user_settings set suspended_at = null where user_id = :B;
+delete from transactions where user_id = :B;
+select t.check('(M1) giao dịch AI đã bị xoá tay không còn thuộc nguồn -> 0 (hoàn bằng undo_ai theo id, không qua đây)', t.src(:B, :B, null), '0');

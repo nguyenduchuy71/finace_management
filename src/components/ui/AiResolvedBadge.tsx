@@ -28,13 +28,21 @@ export function AiResolvedBadge({ transactionId, aiResolvedAt }: Props) {
   return <UndoableAiBadge transactionId={transactionId} />
 }
 
+/** Dòng giao dịch biến mất sau Hoàn tác -> focus không được rơi về <body>: chuyển vào vùng nội dung chính. */
+function focusMain() {
+  const main = document.querySelector('main')
+  if (!main) return
+  if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1')
+  main.focus({ preventScroll: true })
+}
+
 function UndoableAiBadge({ transactionId }: { transactionId: string }) {
   const [open, setOpen] = useState(false)
   const undo = useUndoAiTransaction()
   return (
     <>
       <button
-        type="button" onClick={() => setOpen(true)}
+        type="button" onClick={() => setOpen(true)} disabled={undo.isPending}
         title="Giao dịch do AI ghi — bấm để hoàn tác" aria-label="Giao dịch do AI ghi, hoàn tác"
         className="inline-flex rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
@@ -50,7 +58,7 @@ function UndoableAiBadge({ transactionId }: { transactionId: string }) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Giữ lại</AlertDialogCancel>
-            <AlertDialogAction onClick={() => undo.mutate(transactionId)}>Hoàn tác (hoàn 1 credit)</AlertDialogAction>
+            <AlertDialogAction disabled={undo.isPending} onClick={() => undo.mutate(transactionId, { onSuccess: focusMain })}>Hoàn tác (hoàn 1 credit)</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

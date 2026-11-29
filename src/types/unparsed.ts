@@ -23,7 +23,8 @@ export const AiDraftSchema = z.object({
   cardId: z.string().uuid().optional(),
   merchantName: z.string().optional(),
   description: z.string().optional(),
-  category: CategorySchema.optional(),
+  // Một nhãn lạ không được làm mất cả nháp (số tiền/ngày/nguồn vẫn dùng được): bỏ riêng category.
+  category: CategorySchema.optional().catch(undefined),
   failedGuards: z.array(z.string()),
 })
 export type AiDraft = z.infer<typeof AiDraftSchema>

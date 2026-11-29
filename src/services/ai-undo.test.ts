@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 vi.mock('@/lib/supabase', () => ({ supabase: { functions: { invoke: vi.fn() } } }))
 
 import { supabase } from '@/lib/supabase'
-import { undoAiTransaction } from './ai-undo'
+import { undoAiForSource, undoAiTransaction } from './ai-undo'
 
 const invoke = vi.mocked(supabase.functions.invoke)
 type R = Awaited<ReturnType<typeof supabase.functions.invoke>>
@@ -45,5 +45,24 @@ describe('undoAiTransaction', () => {
     await expect(undoAiTransaction('tx-1')).rejects.toMatchObject({ code: 'internal_error' })
     invoke.mockResolvedValue(ok({ refunded: 'yes' }))
     await expect(undoAiTransaction('tx-1')).rejects.toMatchObject({ code: 'invalid_response' })
+  })
+})
+
+describe('undoAiForSource', () => {
+  it('thẻ / TK -> body snake_case đúng một khoá, trả số credit hoàn', async () => {
+    invoke.mockResolvedValue(ok({ refunded: 3 }))
+    expect(await undoAiForSource({ cardId: 'c1' })).toBe(3)
+    expect(invoke).toHaveBeenLastCalledWith('resolve-unparsed', { body: { action: 'undo_ai_for_source', card_id: 'c1' } })
+    await undoAiForSource({ accountId: 'a1' })
+    expect(invoke).toHaveBeenLastCalledWith('resolve-unparsed', { body: { action: 'undo_ai_for_source', account_id: 'a1' } })
+  })
+
+  it('lỗi 403 / response sai hình dạng / gateway 401 -> ApiError, không trả số', async () => {
+    invoke.mockResolvedValue(httpError(403, { error: 'suspended' }))
+    await expect(undoAiForSource({ cardId: 'c1' })).rejects.toMatchObject({ code: 'suspended' })
+    invoke.mockResolvedValue(ok({ refunded: true }))
+    await expect(undoAiForSource({ cardId: 'c1' })).rejects.toMatchObject({ code: 'invalid_response' })
+    invoke.mockResolvedValue(httpError(401, { code: 401, message: 'Invalid JWT' }))
+    await expect(undoAiForSource({ cardId: 'c1' })).rejects.toMatchObject({ code: 'unauthorized', message: expect.stringMatching(/đăng nhập/) })
   })
 })

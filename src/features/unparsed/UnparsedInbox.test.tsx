@@ -177,8 +177,9 @@ describe('UnparsedInbox', () => {
       vi.mocked(getUnparsedMessages).mockResolvedValue({ data: [noSource], total: 1 })
       renderInbox()
       const item = (await screen.findByText(/Nhap AI/)).closest('li')!
+      const review = await within(item).findByRole('button', { name: 'Xem & ghi' })
       expect(within(item).queryByRole('button', { name: 'Xác nhận' })).toBeNull()
-      await u.click(within(item).getByRole('button', { name: 'Xem & ghi' }))
+      await u.click(review)
 
       const dialog = await screen.findByRole('dialog')
       expect(await within(dialog).findByLabelText('Số tiền (đ)')).toHaveValue('79000')
@@ -190,6 +191,23 @@ describe('UnparsedInbox', () => {
       await waitFor(() => expect(resolveUnparsed).toHaveBeenCalledWith('m3', 'internal_transfer', expect.objectContaining({
         amount: -79000, accountId: 'vcb-checking-001', category: 'Ăn uống',
       })))
+    })
+
+    it('nháp có cả hai / không có nguồn / nguồn đã bị xoá: không có "Xác nhận", chỉ "Xem & ghi"', async () => {
+      const d = DRAFT_MSG.aiDraft!
+      const variants = [
+        { ...d, cardId: 'card-x' },
+        { ...d, accountId: undefined },
+        { ...d, accountId: 'da-xoa' },
+      ]
+      for (const aiDraft of variants) {
+        vi.mocked(getUnparsedMessages).mockResolvedValue({ data: [{ ...DRAFT_MSG, aiDraft }], total: 1 })
+        const { unmount } = renderInbox()
+        const item = (await screen.findByText(/Nhap AI/)).closest('li')!
+        expect(await within(item).findByRole('button', { name: 'Xem & ghi' })).toBeInTheDocument()
+        expect(within(item).queryByRole('button', { name: 'Xác nhận' })).toBeNull()
+        unmount()
+      }
     })
 
     it('tin không có nháp: không hiện khối AI', async () => {

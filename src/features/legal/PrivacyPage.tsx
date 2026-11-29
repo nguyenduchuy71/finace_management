@@ -60,7 +60,7 @@ export default function PrivacyPage() {
           <li>Supabase: cơ sở dữ liệu, xác thực, chức năng máy chủ. Vùng lưu dữ liệu: <LegalValue value={legalConfig.dataRegion} />.</li>
           <li>Vercel: phân phối giao diện web (không lưu dữ liệu giao dịch).</li>
           <li>MoMo, ZaloPay: xử lý thanh toán khi bạn nạp credit; chúng tôi chỉ nhận kết quả đơn hàng.</li>
-          <li id="ai">
+          <li id="ai" className="scroll-mt-20">
             GitHub (Microsoft) — <strong>chỉ khi bạn bật &quot;AI phân loại hộp tin&quot; ở Cài đặt</strong>. Mỗi đêm (khoảng 0h giờ Việt Nam),
             máy chủ của chúng tôi che nội dung các thông báo chưa phân loại — số dư, số tài khoản/thẻ (trừ 4 số cuối), tên người, số điện thoại,
             mã OTP — rồi giao cho một mô hình ngôn ngữ mã nguồn mở do chúng tôi tự chạy trên máy ảo GitHub Actions đặt tại Mỹ.

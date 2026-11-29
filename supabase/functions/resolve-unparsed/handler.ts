@@ -4,7 +4,7 @@
 // nằm ở RPC; handler chỉ chặn hình dạng body và chuyển lỗi sang HTTP.
 
 import { CORS_HEADERS as CORS, jsonResponse, readJsonBody } from '../_shared/http.ts'
-import { handleUndoAi } from './undo-ai.ts'
+import { handleUndoAi, handleUndoAiForSource } from './undo-ai.ts'
 
 export type RpcResult = { data: unknown; error: { code?: string; message: string } | null }
 
@@ -53,7 +53,9 @@ export async function handleResolveUnparsed(req: Request, d: ResolveDeps): Promi
     if (!b || typeof b !== 'object' || Array.isArray(b)) return json({ error: 'invalid_request' }, 400)
     // Không có action = resolve (tương thích web cũ). Action có mặt mà lạ -> 400.
     if (b.action !== undefined && b.action !== 'resolve') {
-      return b.action === 'undo_ai' ? await handleUndoAi(user, b, d) : json({ error: 'invalid_request' }, 400)
+      if (b.action === 'undo_ai') return await handleUndoAi(user, b, d)
+      if (b.action === 'undo_ai_for_source') return await handleUndoAiForSource(user, b, d)
+      return json({ error: 'invalid_request' }, 400)
     }
     const tx = pickTx(b.tx)
     if (typeof b.message_id !== 'string' || !UUID_RE.test(b.message_id)

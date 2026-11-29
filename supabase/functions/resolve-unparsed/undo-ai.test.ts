@@ -73,3 +73,41 @@ Deno.test('action lạ -> 400; action resolve tường minh vẫn chạy luồng
   assertEquals(res.status, 200)
   assertEquals(d2.calls[0].fn, 'resolve_unparsed_charged')
 })
+
+const CARD = 'aaaaaaaa-5555-4000-a000-000000000001'
+const ACCT = 'aaaaaaaa-5555-4000-a000-000000000002'
+
+Deno.test('undo_ai_for_source: user từ JWT, card_id -> RPC với p_account_id null, trả số credit hoàn', async () => {
+  const d = deps({ data: 3, error: null }, { undoWindowDays: 5 })
+  const res = await handleResolveUnparsed(post({ action: 'undo_ai_for_source', card_id: CARD, user_id: 'attacker', p_user: 'attacker' }), d)
+  assertEquals(res.status, 200)
+  assertEquals(await res.json(), { refunded: 3 })
+  assertEquals(d.calls, [{ fn: 'undo_ai_for_source', params: { p_user: USER, p_card_id: CARD, p_account_id: null, p_window_days: 5 } }])
+})
+
+Deno.test('undo_ai_for_source: account_id; cửa sổ mặc định 7; data không phải số -> 0', async () => {
+  const d = deps({ data: null, error: null })
+  const res = await handleResolveUnparsed(post({ action: 'undo_ai_for_source', account_id: ACCT }), d)
+  assertEquals(await res.json(), { refunded: 0 })
+  assertEquals(d.calls[0].params, { p_user: USER, p_card_id: null, p_account_id: ACCT, p_window_days: 7 })
+})
+
+Deno.test('undo_ai_for_source: thiếu / đủ cả hai / id sai -> 400, không gọi RPC', async () => {
+  const d = deps({ data: 1, error: null })
+  for (const body of [{}, { card_id: CARD, account_id: ACCT }, { card_id: 'x' }, { account_id: 5 }]) {
+    const res = await handleResolveUnparsed(post({ action: 'undo_ai_for_source', ...body }), d)
+    assertEquals(res.status, 400)
+  }
+  assertEquals(d.calls.length, 0)
+})
+
+Deno.test('undo_ai_for_source: không JWT -> 401; lỗi RPC ánh xạ, không lộ message', async () => {
+  const d1 = deps({ data: 1, error: null }, { authenticate: () => Promise.resolve(null) })
+  assertEquals((await handleResolveUnparsed(post({ action: 'undo_ai_for_source', card_id: CARD }), d1)).status, 401)
+  assertEquals(d1.calls.length, 0)
+  for (const [code, status, name] of [['42501', 403, 'suspended'], ['22023', 400, 'invalid_request'], ['XX000', 500, 'internal_error']] as const) {
+    const res = await handleResolveUnparsed(post({ action: 'undo_ai_for_source', card_id: CARD }), deps(err(code)))
+    assertEquals(res.status, status)
+    assertEquals(await res.json(), { error: name })
+  }
+})

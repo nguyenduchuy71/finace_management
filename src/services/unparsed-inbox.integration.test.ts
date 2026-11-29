@@ -211,6 +211,31 @@ describe('AI: nháp ở hộp tin + dấu AI ghi (embed ai:unparsed_messages!tra
       const ai = list.find((t) => t.id === aiTx)
       expect(ai?.aiResolvedAt).toMatch(/Z$/)
       expect(list.find((t) => t.id === manualTx)?.aiResolvedAt).toBeNull()
+
+      // Hoàn tác (RPC service_role mà edge function undo_ai gọi): +1 credit, tin mở lại không còn nháp, embed biến mất.
+      const before = (await getCreditBalance()).balance
+      const refunded = await admin.rpc('undo_ai_resolution', { p_user: userId, p_tx_id: aiTx, p_window_days: 7 })
+      expect(refunded.error).toBeNull()
+      expect(refunded.data).toBe(true)
+      expect((await getCreditBalance()).balance).toBe(before + 1)
+      const reopened = (await getUnparsedMessages()).data.find((m) => m.id === aiMsg)
+      expect(reopened).toBeDefined()
+      expect(reopened?.aiDraft).toBeNull()
+      expect((await getTransactions(acc.id)).data.find((t) => t.id === aiTx)).toBeUndefined()
+
+      // Xoá nguồn: undo_ai_for_source hoàn các giao dịch AI còn trong cửa sổ của TK (ở đây: ghi lại tin vừa mở).
+      const again = await resolve(aiMsg, 'normal', {
+        amount: -91000, transactionDate: draft.transaction_date, accountId: acc.id,
+      })
+      const mark2 = await admin.from('unparsed_messages')
+        .update({ ai_resolved_at: new Date().toISOString(), ai_tx_id: again }).eq('id', aiMsg)
+      if (mark2.error) throw mark2.error
+      const mid = (await getCreditBalance()).balance
+      const bySource = await admin.rpc('undo_ai_for_source', {
+        p_user: userId, p_card_id: null, p_account_id: acc.id, p_window_days: 7,
+      })
+      expect(bySource.data).toBe(1)
+      expect((await getCreditBalance()).balance).toBe(mid + 1)
     }
   })
 })

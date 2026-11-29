@@ -3,10 +3,11 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import React from 'react'
 
+vi.mock('@/services/ai-undo', () => ({ undoAiForSource: vi.fn().mockResolvedValue(0) }))
 vi.mock('@/services/account-mutations', () => ({
   createAccount: vi.fn(), updateAccount: vi.fn(), deleteAccount: vi.fn(), countAccountTransactions: vi.fn(),
 }))
-vi.mock('sonner', () => ({ toast: { success: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 import { countAccountTransactions, deleteAccount } from '@/services/account-mutations'
 import { useFilterStore } from '@/stores/filterStore'

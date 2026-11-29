@@ -37,3 +37,29 @@ export async function handleUndoAi(user: string, b: Record<string, unknown>, d: 
   }
   return json({ refunded: data === true }, 200)
 }
+
+/**
+ * action 'undo_ai_for_source': xoá thẻ/TK sắp xảy ra -> hoàn tác mọi giao dịch AI ghi còn trong cửa sổ của nguồn đó
+ * (RPC undo_ai_for_source; delete_* của user không ghi được sổ cái). Body {card_id} HOẶC {account_id}. Trả {refunded: số credit}.
+ */
+export async function handleUndoAiForSource(user: string, b: Record<string, unknown>, d: UndoDeps): Promise<Response> {
+  const json = (body: unknown, status: number) => jsonResponse(body, status, CORS)
+  const ok = (v: unknown) => typeof v === 'string' && UUID_RE.test(v)
+  const hasCard = b.card_id !== undefined && b.card_id !== null
+  const hasAcct = b.account_id !== undefined && b.account_id !== null
+  if (hasCard === hasAcct || (hasCard && !ok(b.card_id)) || (hasAcct && !ok(b.account_id))) {
+    return json({ error: 'invalid_request' }, 400)
+  }
+  const { data, error } = await d.rpc('undo_ai_for_source', {
+    p_user: user,
+    p_card_id: hasCard ? b.card_id : null,
+    p_account_id: hasAcct ? b.account_id : null,
+    p_window_days: d.undoWindowDays ?? DEFAULT_UNDO_WINDOW_DAYS,
+  })
+  if (error) {
+    const [status, code] = UNDO_ERRORS[error.code ?? ''] ?? [500, 'internal_error']
+    if (status === 500) console.error('undo_ai_for_source', error.code, error.message)
+    return json({ error: code }, status)
+  }
+  return json({ refunded: typeof data === 'number' ? data : 0 }, 200)
+}

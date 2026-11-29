@@ -28,7 +28,8 @@ export function useUpdateAiPreferences() {
     mutationFn: (prefs: { classify: boolean; autowrite: boolean }) => updateAiPreferences(prefs),
     onSuccess: async (settings) => {
       await qc.invalidateQueries({ queryKey: USER_SETTINGS_KEY })
-      toast.success(settings.aiClassifyEnabled ? 'Đã lưu: AI phân loại hộp tin đang bật' : 'Đã tắt AI phân loại hộp tin')
+      toast.success(!settings.aiClassifyEnabled ? 'Đã tắt AI phân loại hộp tin'
+        : settings.aiAutowriteEnabled ? 'Đã lưu: AI được phép tự ghi giao dịch' : 'Đã lưu: AI chỉ gợi ý, không tự ghi giao dịch')
     },
   })
 }
