@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 vi.mock('@/lib/supabase', () => ({ supabase: { functions: { invoke: vi.fn() } } }))
 
 import { supabase } from '@/lib/supabase'
-import { resolveUnparsed } from './unparsed-messages'
+import { mapAiDraft, resolveUnparsed } from './unparsed-messages'
 
 const invoke = vi.mocked(supabase.functions.invoke)
 type InvokeResult = Awaited<ReturnType<typeof supabase.functions.invoke>>
@@ -33,8 +33,14 @@ describe('resolveUnparsed (qua edge function resolve-unparsed)', () => {
     expect(await resolveUnparsed('m1', 'normal', TX)).toBe(TX_ID)
     expect(invoke).toHaveBeenCalledWith('resolve-unparsed', { body: {
       message_id: 'm1', kind: 'normal',
-      tx: { amount: -5000, transaction_date: '2026-10-30T10:00:00+07:00', description: null, merchant_name: null, account_id: 'acc-1', card_id: null },
+      tx: { amount: -5000, transaction_date: '2026-10-30T10:00:00+07:00', description: null, merchant_name: null, category: null, account_id: 'acc-1', card_id: null },
     } })
+  })
+
+  it('gửi category khi có (nháp AI)', async () => {
+    invoke.mockResolvedValue(ok({ transaction_id: TX_ID }))
+    await resolveUnparsed('m1', 'normal', { ...TX, category: 'Ăn uống' })
+    expect(invoke.mock.calls[0][1]).toMatchObject({ body: { tx: { category: 'Ăn uống' } } })
   })
 
   it('card_reminder / promo: tx null, trả null', async () => {
@@ -69,5 +75,38 @@ describe('resolveUnparsed (qua edge function resolve-unparsed)', () => {
   it('response sai hình dạng -> invalid_response (không hiện ZodError)', async () => {
     invoke.mockResolvedValue(ok({ transaction_id: 'not-a-uuid' }))
     await expect(resolveUnparsed('m1', 'normal', TX)).rejects.toMatchObject({ code: 'invalid_response' })
+  })
+})
+
+describe('mapAiDraft (ai_draft jsonb -> AiDraft)', () => {
+  const RAW = {
+    kind: 'normal', amount: -79000, transaction_date: '2026-10-20T17:32:00+07:00',
+    account_id: '22222222-2222-4222-8222-222222222222', merchant_name: 'Circle K', category: 'Ăn uống',
+    failed_guards: ['autowrite_disabled'], would_autowrite: true,
+  }
+
+  it('snake_case -> camelCase, bỏ would_autowrite', () => {
+    expect(mapAiDraft(RAW)).toEqual({
+      kind: 'normal', amount: -79000, transactionDate: '2026-10-20T17:32:00+07:00',
+      accountId: '22222222-2222-4222-8222-222222222222', merchantName: 'Circle K', category: 'Ăn uống',
+      failedGuards: ['autowrite_disabled'],
+    })
+  })
+
+  it('null / thiếu -> null', () => {
+    expect(mapAiDraft(null)).toBeNull()
+    expect(mapAiDraft(undefined)).toBeNull()
+  })
+
+  it('nháp hỏng (amount 0, kind lạ, ngày thiếu offset) -> null, không ném', () => {
+    expect(mapAiDraft({ ...RAW, amount: 0 })).toBeNull()
+    expect(mapAiDraft({ ...RAW, kind: 'cashback' })).toBeNull()
+    expect(mapAiDraft({ ...RAW, transaction_date: '2026-10-20T17:32:00' })).toBeNull()
+  })
+
+  it('category lạ chỉ bị bỏ, phần còn lại của nháp vẫn dùng được', () => {
+    const d = mapAiDraft({ ...RAW, category: 'Linh tinh' })
+    expect(d).toMatchObject({ amount: -79000, accountId: '22222222-2222-4222-8222-222222222222' })
+    expect(d?.category).toBeUndefined()
   })
 })

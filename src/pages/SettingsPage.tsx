@@ -5,6 +5,7 @@ import { CreditSection } from '@/features/credits/CreditSection'
 import { PaymentSection } from '@/features/credits/PaymentSection'
 import { ApiKeysSection } from '@/features/settings/ApiKeysSection'
 import { OwnerNamesSection } from '@/features/settings/OwnerNamesSection'
+import { AiClassifySection } from '@/features/settings/AiClassifySection'
 import { DeleteAccountSection } from '@/features/settings/DeleteAccountSection'
 
 export function SettingsPage() {
@@ -15,6 +16,7 @@ export function SettingsPage() {
       <PaymentSection />
       <ApiKeysSection />
       <OwnerNamesSection />
+      <AiClassifySection />
       <DeleteAccountSection />
       <p className="text-center text-xs text-muted-foreground">
         <Link to="/privacy" className="underline">Chính sách bảo mật</Link>

@@ -12,7 +12,7 @@ export function LegalValue({ value }: { value: string }) {
 
 export function LegalSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="space-y-2">
+    <section className="space-y-2 scroll-mt-4">
       <h2 className="heading-h3">{title}</h2>
       {children}
     </section>

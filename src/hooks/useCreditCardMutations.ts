@@ -3,10 +3,13 @@ import { toast } from 'sonner'
 import {
   createCreditCard, updateCreditCard, deleteCreditCard, countCardTransactions,
 } from '@/services/credit-card-mutations'
+import { undoAiForSource } from '@/services/ai-undo'
+import { getErrorMessage } from '@/services/api-errors'
 import { getUnlinkedCount } from '@/services/accounts'
 import type { CardFormValues } from '@/types/credit-card-form'
 import type { CreditCard } from '@/types/creditCard'
 import { QK } from './query-keys'
+import { refundedKeys } from './refund-invalidation'
 
 /**
  * Sau khi đổi thẻ, mọi thứ dẫn xuất từ thẻ/giao dịch của thẻ phải tải lại: danh
@@ -73,14 +76,23 @@ export function useUpdateCreditCard(card: CreditCard | null) {
   })
 }
 
+/**
+ * Xoá thẻ: TRƯỚC hết hoàn tác giao dịch AI ghi còn trong cửa sổ (hoàn credit, tin về hộp — delete RPC của user không
+ * ghi được sổ cái), rồi mới xoá. Hoàn tác lỗi thì DỪNG, không xoá (user sẽ mất giao dịch AI mà không được hoàn credit).
+ */
 export function useDeleteCreditCard() {
   const invalidate = useInvalidateCardData()
+  const qc = useQueryClient()
   return useMutation({
-    mutationFn: (cardId: string) => deleteCreditCard(cardId),
-    onSuccess: async (deletedTx) => {
-      await invalidate()
-      toast.success(`Đã xoá thẻ và ${deletedTx} giao dịch`)
+    mutationFn: async (cardId: string) => {
+      const refunded = await undoAiForSource({ cardId })
+      return { deletedTx: await deleteCreditCard(cardId), refunded }
     },
+    onSuccess: async ({ deletedTx, refunded }) => {
+      await Promise.all([invalidate(), ...(refunded > 0 ? refundedKeys(qc) : [])])
+      toast.success(`Đã xoá thẻ và ${deletedTx} giao dịch${refunded > 0 ? `. Đã hoàn ${refunded} credit cho giao dịch AI ghi.` : ''}`)
+    },
+    onError: (err) => { toast.error(getErrorMessage(err, 'Không xoá được thẻ.')) },
   })
 }
 

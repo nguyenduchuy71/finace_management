@@ -4,7 +4,7 @@ import { toApiError, countRows, readFunctionErrorCode } from './api-errors'
 import type { ApiError } from '@/types/api'
 import { toISO } from './row-values'
 import {
-  UnparsedMessageSchema, type ResolveKind, type ResolveTxInput, type UnparsedMessage,
+  AiDraftSchema, SuggestedKindSchema, UnparsedMessageSchema, type ResolveKind, type ResolveTxInput, type UnparsedMessage,
 } from '@/types/unparsed'
 
 /**
@@ -12,7 +12,7 @@ import {
  * `raw_text` là nguyên văn thông báo (số dư, tên, STK) — cần để user đọc và phân loại,
  * RLS chỉ cho chính chủ đọc.
  */
-const UNPARSED_COLUMNS = 'id, raw_text, source, received_at, suggested_kind, reason'
+const UNPARSED_COLUMNS = 'id, raw_text, source, received_at, suggested_kind, reason, ai_draft, ai_kind'
 
 /**
  * Hộp tin chỉ chứa phần parser bỏ sót (vài tin/ngày sau khi lọc quảng cáo), nên lấy
@@ -27,6 +27,29 @@ interface UnparsedRow {
   received_at: string
   suggested_kind: string | null
   reason: string | null
+  ai_draft?: Record<string, unknown> | null
+  ai_kind?: string | null
+}
+
+/** jsonb snake_case -> AiDraft; hỏng/không có -> null (log, không ném: một nháp xấu không được làm trắng hộp tin). */
+export function mapAiDraft(raw: Record<string, unknown> | null | undefined) {
+  if (!raw) return null
+  const r = AiDraftSchema.safeParse({
+    kind: raw.kind,
+    amount: raw.amount,
+    transactionDate: raw.transaction_date,
+    accountId: raw.account_id ?? undefined,
+    cardId: raw.card_id ?? undefined,
+    merchantName: raw.merchant_name ?? undefined,
+    description: raw.description ?? undefined,
+    category: raw.category ?? undefined,
+    failedGuards: raw.failed_guards ?? [],
+  })
+  if (!r.success) {
+    console.error('[unparsed] ai_draft invalid', r.error.issues)
+    return null
+  }
+  return r.data
 }
 
 function mapUnparsed(row: UnparsedRow): UnparsedMessage {
@@ -38,6 +61,8 @@ function mapUnparsed(row: UnparsedRow): UnparsedMessage {
     receivedAt: toISO(row.received_at),
     suggestedKind: row.suggested_kind,
     onHold: row.reason === 'no_credit',
+    aiDraft: mapAiDraft(row.ai_draft),
+    aiKind: SuggestedKindSchema.safeParse(row.ai_kind).data ?? null,
   })
 }
 
@@ -109,6 +134,7 @@ export async function resolveUnparsed(
               transaction_date: tx.transactionDate,
               description: tx.description ?? null,
               merchant_name: tx.merchantName ?? null,
+              category: tx.category ?? null,
               account_id: tx.accountId ?? null,
               card_id: tx.cardId ?? null,
             }

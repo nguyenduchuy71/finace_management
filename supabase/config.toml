@@ -117,3 +117,9 @@ verify_jwt = false
 enabled = true
 # Scheduler ngoài gọi, xác thực bằng header x-reconcile-secret.
 verify_jwt = false
+
+# --- AI nightly classifier (runner GitHub repo private kéo/đẩy) ---
+[functions.ai-worker]
+enabled = true
+# Runner không có JWT Supabase: xác thực bằng header x-ai-worker-secret (so constant-time).
+verify_jwt = false

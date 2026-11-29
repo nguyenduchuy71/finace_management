@@ -142,4 +142,78 @@ describe('UnparsedInbox', () => {
     await u.click(await within(dialog).findByRole('button', { name: 'Ghi giao dịch' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('đã được xử lý')
   })
+
+  describe('nháp AI', () => {
+    const DRAFT_MSG: UnparsedMessage = {
+      ...TX_MSG, id: 'm3', rawText: 'Nhap AI: Circle K 79,000 VND',
+      aiDraft: {
+        kind: 'internal_transfer', amount: -79000, transactionDate: '2026-10-20T17:32:00+07:00',
+        accountId: 'vcb-checking-001', merchantName: 'Circle K', category: 'Ăn uống',
+        failedGuards: ['autowrite_disabled'],
+      },
+    }
+
+    it('Xác nhận 1 chạm: resolve với tx từ nháp (không lọt kind/failedGuards), loại theo nháp', async () => {
+      vi.mocked(getUnparsedMessages).mockResolvedValue({ data: [DRAFT_MSG], total: 1 })
+      renderInbox()
+      const item = (await screen.findByText(/Nhap AI/)).closest('li')!
+      expect(within(item).getByText(/AI gợi ý:/)).toBeInTheDocument()
+      expect(within(item).getByText(/tốn 1 credit/)).toBeInTheDocument()
+      // tên nguồn tiền tra từ danh sách TK
+      await waitFor(() => expect(within(item).getByText(/Vietcombank \*{4}1234/)).toBeInTheDocument())
+      fireEvent.click(within(item).getByRole('button', { name: 'Xác nhận' }))
+      await waitFor(() => expect(resolveUnparsed).toHaveBeenCalledWith('m3', 'internal_transfer', {
+        amount: -79000, transactionDate: '2026-10-20T17:32:00+07:00', merchantName: 'Circle K',
+        category: 'Ăn uống', accountId: 'vcb-checking-001',
+        description: undefined, cardId: undefined,
+      }))
+      const tx = vi.mocked(resolveUnparsed).mock.calls[0][2]!
+      expect(Object.keys(tx)).not.toContain('failedGuards')
+    })
+
+    it('thiếu TK/thẻ: "Xem & ghi" mở dialog điền sẵn từ nháp, gửi kèm category', async () => {
+      const u = userEvent.setup()
+      const noSource = { ...DRAFT_MSG, aiDraft: { ...DRAFT_MSG.aiDraft!, accountId: undefined } }
+      vi.mocked(getUnparsedMessages).mockResolvedValue({ data: [noSource], total: 1 })
+      renderInbox()
+      const item = (await screen.findByText(/Nhap AI/)).closest('li')!
+      const review = await within(item).findByRole('button', { name: 'Xem & ghi' })
+      expect(within(item).queryByRole('button', { name: 'Xác nhận' })).toBeNull()
+      await u.click(review)
+
+      const dialog = await screen.findByRole('dialog')
+      expect(await within(dialog).findByLabelText('Số tiền (đ)')).toHaveValue('79000')
+      expect(within(dialog).getByLabelText('Loại')).toHaveValue('internal_transfer')
+      expect(within(dialog).getByLabelText('Thời điểm')).toHaveValue('2026-10-20T17:32')
+      expect(within(dialog).getByLabelText('Tài khoản / thẻ')).toHaveValue('')
+      fireEvent.change(within(dialog).getByLabelText('Tài khoản / thẻ'), { target: { value: 'account:vcb-checking-001' } })
+      await u.click(within(dialog).getByRole('button', { name: 'Ghi giao dịch' }))
+      await waitFor(() => expect(resolveUnparsed).toHaveBeenCalledWith('m3', 'internal_transfer', expect.objectContaining({
+        amount: -79000, accountId: 'vcb-checking-001', category: 'Ăn uống',
+      })))
+    })
+
+    it('nháp có cả hai / không có nguồn / nguồn đã bị xoá: không có "Xác nhận", chỉ "Xem & ghi"', async () => {
+      const d = DRAFT_MSG.aiDraft!
+      const variants = [
+        { ...d, cardId: 'card-x' },
+        { ...d, accountId: undefined },
+        { ...d, accountId: 'da-xoa' },
+      ]
+      for (const aiDraft of variants) {
+        vi.mocked(getUnparsedMessages).mockResolvedValue({ data: [{ ...DRAFT_MSG, aiDraft }], total: 1 })
+        const { unmount } = renderInbox()
+        const item = (await screen.findByText(/Nhap AI/)).closest('li')!
+        expect(await within(item).findByRole('button', { name: 'Xem & ghi' })).toBeInTheDocument()
+        expect(within(item).queryByRole('button', { name: 'Xác nhận' })).toBeNull()
+        unmount()
+      }
+    })
+
+    it('tin không có nháp: không hiện khối AI', async () => {
+      renderInbox()
+      await screen.findByText(/Giao dịch: -79,000 VND/)
+      expect(screen.queryByText(/AI gợi ý:/)).toBeNull()
+    })
+  })
 })

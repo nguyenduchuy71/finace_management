@@ -60,10 +60,17 @@ export default function PrivacyPage() {
           <li>Supabase: cơ sở dữ liệu, xác thực, chức năng máy chủ. Vùng lưu dữ liệu: <LegalValue value={legalConfig.dataRegion} />.</li>
           <li>Vercel: phân phối giao diện web (không lưu dữ liệu giao dịch).</li>
           <li>MoMo, ZaloPay: xử lý thanh toán khi bạn nạp credit; chúng tôi chỉ nhận kết quả đơn hàng.</li>
-          <li>
-            Anthropic: <strong>chỉ khi bạn tự bật trợ lý chat bằng API key của chính bạn</strong>. Khi bạn gửi câu hỏi, trình duyệt của bạn gửi
-            thẳng tới Anthropic câu hỏi cùng danh sách tối đa 20 giao dịch đang hiển thị (ngày, tên cửa hàng hoặc mô tả giao dịch, số tiền).
-            Không qua máy chủ của chúng tôi, không gồm nguyên văn thông báo. API key chat lưu trên trình duyệt của bạn.
+          <li id="ai" className="scroll-mt-20">
+            GitHub (Microsoft) — <strong>chỉ khi bạn bật &quot;AI phân loại hộp tin&quot; ở Cài đặt</strong>. Mỗi đêm (khoảng 0h giờ Việt Nam),
+            máy chủ của chúng tôi che nội dung các thông báo chưa phân loại — số dư, số tài khoản/thẻ (trừ 4 số cuối), tên người, số điện thoại,
+            mã OTP — rồi giao cho một mô hình ngôn ngữ mã nguồn mở do chúng tôi tự chạy trên máy ảo GitHub Actions đặt tại Mỹ.
+            <ul className="list-disc space-y-1 pl-5">
+              <li>Phần được gửi: số tiền, ngày, tên cửa hàng và phần chữ còn lại sau khi che.</li>
+              <li>Máy ảo bị xoá sau mỗi lần chạy; nội dung thông báo không được ghi vào nhật ký.</li>
+              <li>Không gửi tới nhà cung cấp AI bên thứ ba nào.</li>
+              <li>Kết quả (loại tin, bản nháp giao dịch) lưu ở Supabase như dữ liệu khác của bạn.</li>
+              <li>Bạn tắt tính năng này ở Cài đặt bất cứ lúc nào.</li>
+            </ul>
           </li>
         </ul>
         <p>Dữ liệu có thể được xử lý ở nước ngoài tuỳ vùng đặt máy chủ; chúng tôi chỉ dùng các bên có biện pháp bảo mật phù hợp.</p>

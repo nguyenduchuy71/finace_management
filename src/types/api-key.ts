@@ -24,6 +24,10 @@ export const UserSettingsSchema = z.object({
   privacyPolicyVersion: z.string().nullable(),
   /** Admin khoá user (đọc được, không sửa được) — lý do khoá không lộ cho user. */
   suspendedAt: z.string().datetime().nullable(),
+  /** Opt-in AI phân loại hộp tin (mặc định tắt); `aiConsentAt` do trigger DB đặt, client không ghi. */
+  aiClassifyEnabled: z.boolean(),
+  aiAutowriteEnabled: z.boolean(),
+  aiConsentAt: z.string().datetime().nullable(),
 })
 export type UserSettings = z.infer<typeof UserSettingsSchema>
 
@@ -37,4 +41,4 @@ export const OWNER_NAME_LENGTH = { min: 3, max: 100 } as const
  * Phiên bản chính sách bảo mật user đồng ý lúc đăng ký — gửi qua metadata signUp,
  * trigger `handle_new_user` ghi vào `user_settings`. Đổi nội dung chính sách thì tăng số này.
  */
-export const PRIVACY_POLICY_VERSION = '2026-11'
+export const PRIVACY_POLICY_VERSION = '2026-12'

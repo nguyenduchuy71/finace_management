@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { TransactionRow } from './TransactionRow'
 import { useCategoryOverrideStore } from '@/stores/categoryOverrideStore'
 import type { Transaction } from '@/types/account'
@@ -100,5 +101,26 @@ describe('TransactionRow', () => {
     act(() => useCategoryOverrideStore.getState().setOverride('tx-1', 'Giải trí'))
 
     expect(screen.getByText('Giải trí')).toBeInTheDocument()
+  })
+
+  describe('badge AI', () => {
+    const wrap = (tx: Transaction) => render(
+      <QueryClientProvider client={new QueryClient()}><TransactionRow transaction={tx} /></QueryClientProvider>,
+    )
+
+    it('giao dịch thường: không có badge AI', () => {
+      render(<TransactionRow transaction={mockExpenseTransaction} />)
+      expect(screen.queryByText(/^AI/)).not.toBeInTheDocument()
+    })
+
+    it('giao dịch AI ghi trong cửa sổ: badge AI + nút Hoàn tác; quá hạn: chỉ nhãn', () => {
+      const recent = new Date(Date.now() - 86_400_000).toISOString()
+      const a = wrap({ ...mockExpenseTransaction, aiResolvedAt: recent })
+      expect(screen.getByRole('button', { name: /hoàn tác/i })).toBeInTheDocument()
+      a.unmount()
+      wrap({ ...mockExpenseTransaction, aiResolvedAt: new Date(Date.now() - 9 * 86_400_000).toISOString() })
+      expect(screen.getByText('AI')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /hoàn tác/i })).not.toBeInTheDocument()
+    })
   })
 })

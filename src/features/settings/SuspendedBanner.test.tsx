@@ -19,7 +19,7 @@ function renderBanner() {
 }
 
 const settings = (suspendedAt: string | null) =>
-  ({ ownerNames: [], privacyConsentAt: null, privacyPolicyVersion: null, suspendedAt })
+  ({ ownerNames: [], privacyConsentAt: null, privacyPolicyVersion: null, suspendedAt, aiClassifyEnabled: false, aiAutowriteEnabled: false, aiConsentAt: null })
 
 beforeEach(() => vi.clearAllMocks())
 

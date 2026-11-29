@@ -25,7 +25,7 @@ unparsed_messages  tin không ghi được: user_id NOT NULL, raw_text (thườn
                suggested_kind (máy gợi ý: transaction|card_reminder|promo|unknown), kind (user chốt:
                normal|internal_transfer|cashback|card_reminder|promo), resolved, transaction_id → transactions
                RLS chính chủ: select + update CHỈ cột (resolved, kind, transaction_id); insert chỉ edge function.
-               Trigger khoá tin đã resolved (bỏ resolved rồi resolve lại = giao dịch thứ 2)
+               Trigger khoá tin đã resolved (bỏ resolved rồi resolve lại = giao dịch thứ 2; ngoại lệ duy nhất: Hoàn tác AI, xem ai-classifier.md)
 
 transactions.kind  'normal'|'internal_transfer'|'cashback' — internal_transfer (chuyển giữa TK/thẻ của mình,
                gồm trả nợ thẻ) KHÔNG tính vào get_dashboard_stats
@@ -182,3 +182,12 @@ nếu thiếu). **Production:** bật Database → Extensions → `pg_cron`, r�
 **`parse_rate_by_source`** (view `security_invoker`, chỉ `service_role`/SQL): mỗi `(window_days 7|30, source)` có `inserted`, `held`
 (no_credit chưa replay), `no_match`, `invalid` (`invalid_parse`/`invalid_payload`), `no_account`, `parse_rate_pct`. `inserted` đếm
 `transactions.bank_name` trừ giao dịch user tự tạo từ hộp tin; không UI. Đọc: `select * from parse_rate_by_source order by 1,2;`
+
+---
+
+## AI nightly classifier (migrations `20261129100000` → `20261129130000`)
+
+Chi tiết schema (cột `user_settings.ai_*`, `unparsed_messages.ai_*`, bảng `ai_classify_jobs`), 5 RPC (`ai_claim_candidates`,
+`ai_apply_result`, `ai_resolve_unparsed`, `undo_ai_resolution`, `undo_ai_for_source`), quyền, quota và ngoại lệ trigger Hoàn tác: **`ai-classifier.md`**.
+Tóm tắt: mọi hàm AI chỉ `service_role`; `authenticated` chỉ bật/tắt 2 cờ `ai_*` trong `user_settings`; auto-ghi vẫn qua
+`resolve_unparsed_charged` (vẫn 2 đường ghi `transactions`). Tin AI gắn promo bị purge 7 ngày như tin regex.

@@ -3,6 +3,9 @@ import { toast } from 'sonner'
 import {
   createAccount, updateAccount, deleteAccount, countAccountTransactions,
 } from '@/services/account-mutations'
+import { undoAiForSource } from '@/services/ai-undo'
+import { getErrorMessage } from '@/services/api-errors'
+import { refundedKeys } from './refund-invalidation'
 import type { AccountFormValues } from '@/types/account-form'
 import type { BankAccount } from '@/types/account'
 import { QK } from './query-keys'
@@ -43,14 +46,20 @@ export function useUpdateAccount(account: BankAccount | null) {
   })
 }
 
+/** Xoá TK: hoàn tác giao dịch AI ghi còn trong cửa sổ TRƯỚC (hoàn credit); lỗi thì dừng, không xoá. */
 export function useDeleteAccount() {
   const invalidate = useInvalidateAccountData()
+  const qc = useQueryClient()
   return useMutation({
-    mutationFn: (accountId: string) => deleteAccount(accountId),
-    onSuccess: async (deletedTx) => {
-      await invalidate()
-      toast.success(`Đã xoá tài khoản và ${deletedTx} giao dịch`)
+    mutationFn: async (accountId: string) => {
+      const refunded = await undoAiForSource({ accountId })
+      return { deletedTx: await deleteAccount(accountId), refunded }
     },
+    onSuccess: async ({ deletedTx, refunded }) => {
+      await Promise.all([invalidate(), ...(refunded > 0 ? refundedKeys(qc) : [])])
+      toast.success(`Đã xoá tài khoản và ${deletedTx} giao dịch${refunded > 0 ? `. Đã hoàn ${refunded} credit cho giao dịch AI ghi.` : ''}`)
+    },
+    onError: (err) => { toast.error(getErrorMessage(err, 'Không xoá được tài khoản.')) },
   })
 }
 

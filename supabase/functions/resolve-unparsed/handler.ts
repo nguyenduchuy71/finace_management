@@ -4,6 +4,7 @@
 // nằm ở RPC; handler chỉ chặn hình dạng body và chuyển lỗi sang HTTP.
 
 import { CORS_HEADERS as CORS, jsonResponse, readJsonBody } from '../_shared/http.ts'
+import { handleUndoAi, handleUndoAiForSource } from './undo-ai.ts'
 
 export type RpcResult = { data: unknown; error: { code?: string; message: string } | null }
 
@@ -11,6 +12,8 @@ export interface ResolveDeps {
   /** id user từ JWT hợp lệ, hoặc null. */
   authenticate: (req: Request) => Promise<string | null>
   rpc: (fn: string, params: Record<string, unknown>) => PromiseLike<RpcResult>
+  /** Cửa sổ hoàn tác AI (ngày) cho action 'undo_ai'; mặc định 7. */
+  undoWindowDays?: number
 }
 
 const MAX_BODY = 4_000
@@ -48,6 +51,12 @@ export async function handleResolveUnparsed(req: Request, d: ResolveDeps): Promi
     if (!body.ok) return json({ error: body.error }, body.status)
     const b = body.value as Record<string, unknown> | null
     if (!b || typeof b !== 'object' || Array.isArray(b)) return json({ error: 'invalid_request' }, 400)
+    // Không có action = resolve (tương thích web cũ). Action có mặt mà lạ -> 400.
+    if (b.action !== undefined && b.action !== 'resolve') {
+      if (b.action === 'undo_ai') return await handleUndoAi(user, b, d)
+      if (b.action === 'undo_ai_for_source') return await handleUndoAiForSource(user, b, d)
+      return json({ error: 'invalid_request' }, 400)
+    }
     const tx = pickTx(b.tx)
     if (typeof b.message_id !== 'string' || !UUID_RE.test(b.message_id)
         || typeof b.kind !== 'string' || !KINDS.has(b.kind) || tx === undefined) {

@@ -116,7 +116,10 @@ export function countOption(cursor: string | undefined): { count?: 'exact' } {
  * lớn payload, và gửi PII về browser mà không dùng đến là rủi ro không cần thiết.
  */
 export const TX_COLUMNS =
-  'id, account_id, card_id, amount, description, merchant_name, category, mcc, kind, status, transaction_date'
+  'id, account_id, card_id, amount, description, merchant_name, category, mcc, kind, status, transaction_date, ' +
+  // Dấu "AI ghi": embed ngược FK unparsed_messages.transaction_id (RLS own). PostgREST trả MẢNG (rỗng với giao dịch
+  // thường). KHÔNG dùng ai_tx_id: không có FK nên không embed được (đã probe local, PGRST200).
+  'ai:unparsed_messages!transaction_id(ai_resolved_at)'
 
 /** Cắt row dư, tính nextCursor. */
 export function paginate<T extends { transaction_date: string; id: string }>(

@@ -7,6 +7,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: v
 vi.mock('@/services/credit-card-mutations', () => ({
   createCreditCard: vi.fn(), updateCreditCard: vi.fn(), deleteCreditCard: vi.fn(), countCardTransactions: vi.fn(),
 }))
+vi.mock('@/services/ai-undo', () => ({ undoAiForSource: vi.fn().mockResolvedValue(0), undoAiTransaction: vi.fn() }))
 vi.mock('@/services/accounts', () => ({ getUnlinkedCount: vi.fn().mockResolvedValue(0) }))
 vi.mock('@/services/account-mutations', () => ({
   createAccount: vi.fn(), updateAccount: vi.fn(), deleteAccount: vi.fn(), countAccountTransactions: vi.fn(),

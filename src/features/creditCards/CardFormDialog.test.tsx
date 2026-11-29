@@ -11,7 +11,7 @@ vi.mock('@/services/credit-card-mutations', () => ({
   countCardTransactions: vi.fn(),
 }))
 vi.mock('@/services/accounts', () => ({ getUnlinkedCount: vi.fn() }))
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }))
 
 import { toast } from 'sonner'
 import { createCreditCard, updateCreditCard } from '@/services/credit-card-mutations'

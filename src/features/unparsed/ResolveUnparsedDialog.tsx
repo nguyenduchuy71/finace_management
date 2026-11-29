@@ -14,7 +14,8 @@ import {
   initialResolveForm, matchSourceByRef, validateResolveForm,
   type ResolveFormErrors, type ResolveFormInput,
 } from '@/types/resolve-form'
-import { RESOLVE_KIND_LABEL, TX_RESOLVE_KINDS, type UnparsedMessage } from '@/types/unparsed'
+import { RESOLVE_KIND_LABEL, TX_RESOLVE_KINDS, type AiDraft, type UnparsedMessage } from '@/types/unparsed'
+import { draftToForm } from '@/utils/ai-draft'
 import type { BankAccount } from '@/types/account'
 import type { CreditCard } from '@/types/creditCard'
 import { suggestFromText } from '@/utils/unparsed-suggest'
@@ -27,8 +28,9 @@ const KIND_HINT: Record<(typeof TX_RESOLVE_KINDS)[number], string> = {
   cashback: 'Tiền hoàn từ ngân hàng — tính là thu.',
 }
 /** Thân form trong DialogContent: Radix huỷ khi đóng nên state tự reset mỗi lần mở. */
-function ResolveBody({ message, accounts, cards, onDone, setBusy }: {
+function ResolveBody({ message, draft, accounts, cards, onDone, setBusy }: {
   message: UnparsedMessage
+  draft?: AiDraft
   accounts: BankAccount[]
   cards: CreditCard[]
   onDone: () => void
@@ -37,7 +39,7 @@ function ResolveBody({ message, accounts, cards, onDone, setBusy }: {
   const resolve = useResolveUnparsed()
   const [suggestion] = useState(() => suggestFromText(message.rawText, message.receivedAt))
   const { form, errors, setErrors, submitError, setSubmitError, field } =
-    useFormBinding<ResolveFormInput, ResolveFormErrors>(() =>
+    useFormBinding<ResolveFormInput, ResolveFormErrors>(() => draft ? draftToForm(draft) :
       initialResolveForm(suggestion, 'normal', matchSourceByRef(suggestion.ref, accounts, cards)))
 
   async function onSubmit(e: React.FormEvent) {
@@ -47,7 +49,9 @@ function ResolveBody({ message, accounts, cards, onDone, setBusy }: {
     if (!r.ok) return setErrors(r.errors)
     setBusy(true)
     try {
-      await resolve.mutateAsync({ messageId: message.id, kind: r.kind, tx: r.tx })
+      await resolve.mutateAsync({
+        messageId: message.id, kind: r.kind, tx: draft?.category ? { ...r.tx, category: draft.category } : r.tx,
+      })
       onDone()
     } catch (err) {
       setSubmitError(getErrorMessage(err, 'Không ghi được giao dịch. Vui lòng thử lại.'))
@@ -61,7 +65,7 @@ function ResolveBody({ message, accounts, cards, onDone, setBusy }: {
       <DialogHeader>
         <DialogTitle>Ghi thành giao dịch</DialogTitle>
         <DialogDescription>
-          Kiểm tra lại số tiền và thời điểm — đây là giá trị đoán từ thông báo. Ghi giao dịch thủ công tốn 1 credit.
+          Kiểm tra lại số tiền và thời điểm — đây là giá trị {draft ? 'AI gợi ý' : 'đoán'} từ thông báo. Ghi giao dịch thủ công tốn 1 credit.
         </DialogDescription>
       </DialogHeader>
 
@@ -118,7 +122,7 @@ function ResolveBody({ message, accounts, cards, onDone, setBusy }: {
  * Chờ danh sách TK + thẻ tải xong rồi mới dựng form: giá trị ban đầu (chọn sẵn nguồn
  * tiền theo đuôi số trong tin) chỉ tính MỘT lần lúc dựng.
  */
-function ResolveLoader(props: { message: UnparsedMessage; onDone: () => void; setBusy: (b: boolean) => void }) {
+function ResolveLoader(props: { message: UnparsedMessage; draft?: AiDraft; onDone: () => void; setBusy: (b: boolean) => void }) {
   const accounts = useAccounts()
   const cards = useCreditCards()
   if (accounts.isError || cards.isError) {
@@ -135,8 +139,10 @@ function ResolveLoader(props: { message: UnparsedMessage; onDone: () => void; se
   return <ResolveBody {...props} accounts={accounts.data.data} cards={cards.data.data} />
 }
 
-export function ResolveUnparsedDialog({ message, onOpenChange }: {
+export function ResolveUnparsedDialog({ message, initialDraft, onOpenChange }: {
   message: UnparsedMessage | null
+  /** Nháp AI điền sẵn form (ưu tiên hơn đoán từ văn bản). */
+  initialDraft?: AiDraft
   onOpenChange: (open: boolean) => void
 }) {
   // Đang lưu thì không cho đóng: lỗi của lần lưu sẽ không còn chỗ hiển thị.
@@ -145,7 +151,7 @@ export function ResolveUnparsedDialog({ message, onOpenChange }: {
     <Dialog open={message !== null} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-xl">
         {message && (
-          <ResolveLoader key={message.id} message={message} setBusy={setBusy} onDone={() => onOpenChange(false)} />
+          <ResolveLoader key={message.id} message={message} draft={initialDraft} setBusy={setBusy} onDone={() => onOpenChange(false)} />
         )}
       </DialogContent>
     </Dialog>

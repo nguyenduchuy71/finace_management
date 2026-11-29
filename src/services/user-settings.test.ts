@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { getUserSettings, updateOwnerNames, normalizeOwnerNames } from './user-settings'
+import { getUserSettings, updateOwnerNames, updateAiPreferences, normalizeOwnerNames } from './user-settings'
 
 const db = vi.hoisted(() => {
   const state: { data: unknown; error: unknown } = { data: null, error: null }
@@ -22,6 +22,11 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks()
 })
+
+const ROW = {
+  owner_names: [], privacy_consent_at: null, privacy_policy_version: null, suspended_at: null,
+  ai_classify_enabled: false, ai_autowrite_enabled: false, ai_consent_at: null,
+}
 
 describe('normalizeOwnerNames (thuần)', () => {
   it.each<[string, string[], string[]]>([
@@ -47,11 +52,13 @@ describe('normalizeOwnerNames (thuần)', () => {
 })
 
 describe('getUserSettings', () => {
-  it('select đúng 3 cột và lấy đúng 1 dòng (.single)', async () => {
-    db.state.data = { owner_names: [], privacy_consent_at: null, privacy_policy_version: null }
+  it('select đúng các cột và lấy đúng 1 dòng (.single)', async () => {
+    db.state.data = ROW
     await getUserSettings()
     expect(db.from).toHaveBeenCalledWith('user_settings')
-    expect(db.q.select).toHaveBeenCalledWith('owner_names, privacy_consent_at, privacy_policy_version, suspended_at')
+    expect(db.q.select).toHaveBeenCalledWith(
+      'owner_names, privacy_consent_at, privacy_policy_version, suspended_at, ai_classify_enabled, ai_autowrite_enabled, ai_consent_at',
+    )
     expect(db.q.single).toHaveBeenCalled()
   })
 
@@ -61,19 +68,26 @@ describe('getUserSettings', () => {
       privacy_consent_at: '2026-10-20T10:00:00+07:00',
       privacy_policy_version: '2026-10',
       suspended_at: '2026-10-27T11:00:00+07:00',
+      ai_classify_enabled: true,
+      ai_autowrite_enabled: false,
+      ai_consent_at: '2026-11-29T07:00:00+07:00',
     }
     await expect(getUserSettings()).resolves.toEqual({
       ownerNames: ['NGUYEN VAN A'],
       privacyConsentAt: '2026-10-20T03:00:00.000Z',
       privacyPolicyVersion: '2026-10',
       suspendedAt: '2026-10-27T04:00:00.000Z',
+      aiClassifyEnabled: true,
+      aiAutowriteEnabled: false,
+      aiConsentAt: '2026-11-29T00:00:00.000Z',
     })
   })
 
   it('owner_names NULL -> mảng rỗng; consent NULL -> null', async () => {
-    db.state.data = { owner_names: null, privacy_consent_at: null, privacy_policy_version: null, suspended_at: null }
+    db.state.data = { ...ROW, owner_names: null }
     await expect(getUserSettings()).resolves.toEqual({
       ownerNames: [], privacyConsentAt: null, privacyPolicyVersion: null, suspendedAt: null,
+      aiClassifyEnabled: false, aiAutowriteEnabled: false, aiConsentAt: null,
     })
   })
 
@@ -107,6 +121,25 @@ describe('updateOwnerNames', () => {
     await expect(updateOwnerNames(['A'])).rejects.toEqual({
       code: '23514',
       message: 'Tối đa 10 tên chủ tài khoản.',
+    })
+  })
+})
+
+describe('updateAiPreferences', () => {
+  it('chỉ gửi 2 cờ (không ai_consent_at), đọc lại và map đủ trường', async () => {
+    db.state.data = { ...ROW, ai_classify_enabled: true, ai_consent_at: '2026-11-29T07:00:00+07:00' }
+    const out = await updateAiPreferences({ classify: true, autowrite: false })
+    expect(db.q.update).toHaveBeenCalledWith({ ai_classify_enabled: true, ai_autowrite_enabled: false })
+    expect(out.aiClassifyEnabled).toBe(true)
+    expect(out.aiAutowriteEnabled).toBe(false)
+    expect(out.aiConsentAt).toBe('2026-11-29T00:00:00.000Z')
+  })
+
+  it('CHECK 23514 (tự ghi khi chưa bật AI) -> thông điệp riêng', async () => {
+    db.state.error = { code: '23514', message: 'check', details: '' }
+    await expect(updateAiPreferences({ classify: false, autowrite: true })).rejects.toEqual({
+      code: '23514',
+      message: 'Bật AI phân loại trước khi cho phép tự ghi.',
     })
   })
 })

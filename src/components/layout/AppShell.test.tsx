@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
-// Mount THẬT AppShell (header + thanh tab + chat) — chỉ mock tầng service/client.
+// Mount THẬT AppShell (header + thanh tab) — chỉ mock tầng service/client.
 vi.mock('@/services/unparsed-messages', () => ({
   UNPARSED_PAGE_LIMIT: 200,
   getUnparsedMessages: vi.fn(),
@@ -58,6 +58,11 @@ describe('AppShell — điều hướng', () => {
     renderShell()
     const [, tabBar] = screen.getAllByRole('navigation', { name: 'Điều hướng chính' })
     expect(await within(tabBar).findByLabelText('7 tin chưa phân loại')).toBeInTheDocument()
+  })
+
+  it('không còn nút / panel trợ lý chat AI (tính năng đã tắt)', () => {
+    renderShell()
+    expect(screen.queryByRole('button', { name: /trợ lý|chat/i })).not.toBeInTheDocument()
   })
 
   it('render nội dung trang con qua Outlet', () => {

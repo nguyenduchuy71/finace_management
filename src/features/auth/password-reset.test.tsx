@@ -64,7 +64,8 @@ describe('Quên mật khẩu', () => {
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'an@x.vn' } })
     fireEvent.click(screen.getByRole('button', { name: 'Gửi liên kết đặt lại' }))
     expect(await screen.findByRole('status')).toHaveTextContent('Nếu an@x.vn có tài khoản')
-    expect(screen.getByRole('status')).toHaveFocus()
+    // Focus chuyển trong useEffect sau khi khối status hiện — chờ, không assert đồng bộ (từng fail chập chờn trên CI).
+    await waitFor(() => expect(screen.getByRole('status')).toHaveFocus())
     expect(toast.error).not.toHaveBeenCalled()
   })
 

@@ -18,7 +18,17 @@ describe('PrivacyPage', () => {
       expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument()
     }
     expect(screen.getByText(/xoá sau 30 ngày/)).toBeInTheDocument()
-    expect(screen.getByText(/chỉ khi bạn tự bật trợ lý chat/)).toBeInTheDocument()
+    expect(screen.queryByText(/Anthropic/)).not.toBeInTheDocument()
+  })
+
+  it('mục bên xử lý có đoạn AI phân loại (GitHub, id="ai"), nguyên văn đã duyệt', () => {
+    const { container } = renderPage(<PrivacyPage />)
+    const ai = container.querySelector('#ai')
+    expect(ai).not.toBeNull()
+    expect(ai).toHaveTextContent(/GitHub \(Microsoft\) — chỉ khi bạn bật "AI phân loại hộp tin" ở Cài đặt/)
+    expect(ai).toHaveTextContent('Không gửi tới nhà cung cấp AI bên thứ ba nào.')
+    expect(ai).toHaveTextContent('Máy ảo bị xoá sau mỗi lần chạy; nội dung thông báo không được ghi vào nhật ký.')
+    expect(PRIVACY_POLICY_VERSION).toBe('2026-12')
   })
 
   it('liệt kê đúng danh sách ngân hàng hỗ trợ', () => {

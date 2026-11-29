@@ -36,7 +36,7 @@ vi.mock('@/services/credit-card-mutations', () => ({
   countCardTransactions: vi.fn().mockResolvedValue(7),
 }))
 vi.mock('@/services/accounts', () => ({ getUnlinkedCount: vi.fn().mockResolvedValue(0) }))
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }))
 
 import { CreditCardsPage } from './CreditCardsPage'
 import { useFilterStore } from '@/stores/filterStore'

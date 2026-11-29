@@ -47,6 +47,7 @@ beforeEach(() => {
   }])
   vi.mocked(getUserSettings).mockResolvedValue({
     ownerNames: ['NGUYEN VAN A'], privacyConsentAt: null, privacyPolicyVersion: '2026-10', suspendedAt: null,
+    aiClassifyEnabled: false, aiAutowriteEnabled: false, aiConsentAt: null,
   })
   vi.mocked(updateOwnerNames).mockReset()
   vi.spyOn(console, 'error').mockImplementation(() => {})

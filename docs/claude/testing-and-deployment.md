@@ -7,6 +7,9 @@
 | Unit | `src/**/*.test.{ts,tsx}` | Không |
 | Integration | `src/**/*.integration.test.ts` | Có (`supabase start`) |
 | Parser (Deno) | `supabase/functions/parse-transaction/parsers.test.ts` | Có |
+| AI classifier (Deno) | `supabase/functions/ai-worker/*.test.ts`, `resolve-unparsed/undo-ai.test.ts` | Có |
+| AI classifier (SQL) | `supabase/tests/ai-classifier.sql` (Postgres 17 tạm, hướng dẫn ở đầu file) | Có |
+| AI worker (repo private) | `worker.test.ts` (`deno test --allow-all worker.test.ts`, fetch giả) | Không |
 
 Component test mock ở tầng service (`vi.mock('@/services/...')`), không chạm DB.
 Integration test chạy trên Supabase local với `supabase/seeds/seed.sql` — số liệu cố định,
@@ -73,6 +76,29 @@ Integration credit (`credit-ledger.integration.test.ts`) tự chứa: đưa số
   `vite.config.ts` làm `vite build` FAIL khi `VITE_SUPABASE_URL` không phải URL http(s) hợp lệ.
 
 ---
+
+## AI nightly classifier — thứ tự deploy (production)
+
+Chi tiết kiến trúc: `ai-classifier.md`. Rollout, tiêu chí bật auto-ghi, giám sát, xoay secret: `ai-classifier-ops.md`.
+AI KHÔNG dùng pg_cron / pg_net / Vault: runner kéo việc qua edge `ai-worker`.
+
+1. `supabase db push` (migration `20261129100000` → `20261129130000`). Cột mới mặc định tắt, luồng cũ không đổi.
+2. NGAY sau đó: `supabase functions deploy resolve-unparsed` (action `undo_ai`) và `supabase functions deploy ai-worker --no-verify-jwt`.
+   Function mới trên DB cũ lỗi (thiếu RPC/cột) → luôn `db push` TRƯỚC. `parse-transaction` KHÔNG cần deploy lại.
+3. `supabase secrets set AI_WORKER_SECRET=<ngẫu nhiên ≥ 32 byte> AI_AUTOWRITE_ENABLED=false` (+ `AI_CLASSIFY_MAX_PER_RUN=200`,
+   `AI_CLASSIFY_MAX_PER_USER=50` nếu muốn tường minh). `AI_DRY_RUN` mặc định `false` cho rollout (xem ops; `true` chỉ đo `ai_kind`).
+4. Repo PRIVATE `vi-jade-ai-worker` → Settings → Secrets and variables → Actions: `AI_WORKER_URL=https://<ref>.supabase.co/functions/v1/ai-worker`
+   và `AI_WORKER_SECRET` (cùng giá trị bước 3). Bật Actions; kiểm Billing còn phút (2.000 phút/tháng cho private).
+   Workflow chỉ chạy trên `main` (`if: github.ref == 'refs/heads/main'`).
+5. `workflow_dispatch` một lần (cache lạnh, ~2 phút setup). Kiểm log chỉ có số đếm (`done: jobs=… applied=…`), và:
+   `select id, status, msg_count, stats from ai_classify_jobs order by claimed_at desc limit 3;` → `status='done'`, có `stats.s_per_msg`.
+6. Web (CI push `main`) SAU bước 1: Settings select cột `ai_*`, transactionQuery embed `unparsed_messages`.
+
+Quy tắc an toàn cho repo worker: **phải PRIVATE** (log Actions và eval-set chứa nội dung đã che); không đặt service_role / DB URL vào repo;
+không `echo` nội dung tin, không upload artifact; `llama-server` chỉ bind `127.0.0.1`.
+
+Test trước deploy (CI đã chạy `deno check ../ai-worker/index.ts` + `deno test` trong job verify): SQL `ai-classifier.sql` trên scratch PG17
+(lệnh ở đầu file) và `npm run test:integration` local cho `unparsed-inbox.integration.test.ts`.
 
 ## Quên mật khẩu (production) — làm tay một lần
 

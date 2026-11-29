@@ -44,6 +44,8 @@ export async function readFunctionErrorCode(error: unknown): Promise<string> {
     try {
       const body = await context.json()
       if (typeof body?.error === 'string') return body.error
+      // JWT bị cổng Supabase (verify_jwt) từ chối: {code: 401, message: 'Invalid JWT'} — không có trường `error`.
+      if (body?.code === 401 || context.status === 401) return 'unauthorized'
     } catch {
       // body không phải JSON -> giữ mã chung
     }
