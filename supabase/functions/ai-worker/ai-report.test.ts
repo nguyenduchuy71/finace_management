@@ -13,7 +13,7 @@ Deno.test('report: tx verdict -> nháp (autowrite tắt ở server), promo -> su
   assertEquals([b.applied, b.skipped, b.rejected, b.invalid], [2, 0, 0, 0])
   const [a1, a2] = apply(db)
   assertEquals(a1.args.p_job_id, JOB)
-  const patch = a1.args.p_patch as Record<string, any>
+  const patch = a1.args.p_patch as Record<string, Record<string, unknown>>
   assertEquals([patch.ai_kind, patch.suggested_kind, patch.ai_draft.would_autowrite], ['transaction', 'transaction', true])
   assertEquals(patch.ai_draft.failed_guards, ['autowrite_disabled'])
   assertEquals((a2.args.p_patch as Record<string, unknown>).suggested_kind, 'promo')
@@ -106,7 +106,7 @@ Deno.test('autowrite: lỗi RPC -> lùi về nháp kèm mã (22003 insufficient_
     assertEquals(b.applied, 1)
     const amend = db.rpcCalls[2]
     assertEquals(amend.args.p_mode, 'amend')
-    const draft = (amend.args.p_patch as Record<string, any>).ai_draft
+    const draft = (amend.args.p_patch as Record<string, Record<string, unknown>>).ai_draft
     assertEquals([draft.failed_guards, draft.would_autowrite], [[want], false])
   }
 })
@@ -128,7 +128,7 @@ Deno.test('(M5) autowrite: last4 model bịa không có trong tin -> nháp faile
   const db = world(okRaw)
   await handleAiWorker(report([{ id: M1, verdict: { ...TX_VERDICT, last4: '4242' } }]), depsWith(db, env))
   assertEquals(db.rpcCalls.some((c) => c.name === 'ai_resolve_unparsed'), false)
-  assertEquals(((db.rpcCalls[0].args.p_patch as Record<string, any>).ai_draft).failed_guards, ['refs'])
+  assertEquals(((db.rpcCalls[0].args.p_patch as Record<string, Record<string, unknown>>).ai_draft).failed_guards, ['refs'])
 })
 
 Deno.test('(M6) autowrite: RPC lỗi rồi amend bị từ chối -> error, không báo autowrite', async () => {

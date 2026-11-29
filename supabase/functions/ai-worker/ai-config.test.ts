@@ -1,4 +1,4 @@
-import { assertEquals, assert, assertFalse } from 'https://deno.land/std@0.203.0/assert/mod.ts'
+import { assertEquals } from 'https://deno.land/std@0.203.0/assert/mod.ts'
 import { loadAiConfig } from './ai-config.ts'
 
 const env = (o: Record<string, string>) => (k: string) => o[k]

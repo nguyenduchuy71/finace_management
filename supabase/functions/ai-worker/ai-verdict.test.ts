@@ -1,4 +1,4 @@
-import { assertEquals, assert, assertFalse } from 'https://deno.land/std@0.203.0/assert/mod.ts'
+import { assertEquals, assert } from 'https://deno.land/std@0.203.0/assert/mod.ts'
 import { parseAiVerdict, signedAmount } from './ai-verdict.ts'
 import { AiDirection } from './ai-types.ts'
 
@@ -15,7 +15,8 @@ Deno.test('last4 có x / null cả loạt', () => {
 })
 
 Deno.test('thiếu / thừa field, không phải object', () => {
-  const { merchant: _m, ...missing } = ok
+  const missing: Record<string, unknown> = { ...ok }
+  delete missing.merchant
   invalid(missing)
   invalid({ ...ok, reason: 'x' })
   invalid(null); invalid([]); invalid('x')
