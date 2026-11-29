@@ -4,18 +4,21 @@ import { getUserSettings, updateOwnerNames, updateAiPreferences, normalizeOwnerN
 const db = vi.hoisted(() => {
   const state: { data: unknown; error: unknown } = { data: null, error: null }
   const q: Record<string, unknown> = {}
-  for (const m of ['select', 'update', 'single']) q[m] = vi.fn(() => q)
+  for (const m of ['select', 'update', 'eq', 'single']) q[m] = vi.fn(() => q)
+  const session: { value: { user: { id: string } } | null } = { value: { user: { id: 'u-1' } } }
+  const getSession = vi.fn(async () => ({ data: { session: session.value } }))
   q.then = (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) =>
     Promise.resolve({ data: state.data, error: state.error }).then(resolve, reject)
-  return { state, q, from: vi.fn(() => q) }
+  return { state, q, session, getSession, from: vi.fn(() => q) }
 })
 
-vi.mock('@/lib/supabase', () => ({ supabase: { from: db.from } }))
+vi.mock('@/lib/supabase', () => ({ supabase: { from: db.from, auth: { getSession: db.getSession } } }))
 
 beforeEach(() => {
   vi.clearAllMocks()
   db.state.data = null
   db.state.error = null
+  db.session.value = { user: { id: 'u-1' } }
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
@@ -141,5 +144,25 @@ describe('updateAiPreferences', () => {
       code: '23514',
       message: 'Bật AI phân loại trước khi cho phép tự ghi.',
     })
+  })
+})
+
+describe('update user_settings luôn có WHERE (pg-safeupdate, prod 21000)', () => {
+  it('updateOwnerNames lọc theo user_id của phiên', async () => {
+    db.state.data = { owner_names: ['A'] }
+    await updateOwnerNames(['A'])
+    expect(db.q.eq).toHaveBeenCalledWith('user_id', 'u-1')
+  })
+
+  it('updateAiPreferences lọc theo user_id của phiên', async () => {
+    db.state.data = ROW
+    await updateAiPreferences({ classify: true, autowrite: false })
+    expect(db.q.eq).toHaveBeenCalledWith('user_id', 'u-1')
+  })
+
+  it('không có phiên -> báo lỗi, KHÔNG gửi update', async () => {
+    db.session.value = null
+    await expect(updateAiPreferences({ classify: true, autowrite: false })).rejects.toMatchObject({ code: 'unauthorized' })
+    expect(db.q.update).not.toHaveBeenCalled()
   })
 })

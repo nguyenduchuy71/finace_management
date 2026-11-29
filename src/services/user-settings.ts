@@ -28,6 +28,18 @@ function mapSettings(row: UserSettingsRow): UserSettings {
   })
 }
 
+/**
+ * id user của phiên hiện tại (đọc local, không gọi mạng). UPDATE `user_settings` BẮT BUỘC có WHERE: Supabase bật
+ * pg-safeupdate cho request PostgREST, update không lọc bị từ chối `21000 UPDATE requires a WHERE clause`
+ * (production 2026-11-29). RLS vẫn là lớp chặn ghi dòng của người khác.
+ */
+async function sessionUserId(): Promise<string> {
+  const { data } = await supabase.auth.getSession()
+  const id = data.session?.user.id
+  if (!id) throw { code: 'unauthorized', message: 'Phiên đăng nhập đã hết, đăng nhập lại.' }
+  return id
+}
+
 /** Dòng do trigger đăng ký tạo sẵn; RLS chỉ trả dòng của chính user. */
 export async function getUserSettings(): Promise<UserSettings> {
   const { data, error } = await supabase
@@ -55,9 +67,11 @@ export function normalizeOwnerNames(names: string[]): string[] {
 
 export async function updateOwnerNames(names: string[]): Promise<string[]> {
   const ownerNames = normalizeOwnerNames(names)
+  const userId = await sessionUserId()
   const { data, error } = await supabase
     .from('user_settings')
     .update({ owner_names: ownerNames })
+    .eq('user_id', userId)
     .select('owner_names')
     .single()
   if (error) throw toApiError(error, { '23514': 'Tối đa 10 tên chủ tài khoản.' })
@@ -69,9 +83,11 @@ export async function updateOwnerNames(names: string[]): Promise<string[]> {
  * tắt cờ cha trigger tự tắt cờ con) rồi trả bản ghi đọc lại để UI thấy đúng trạng thái cuối.
  */
 export async function updateAiPreferences(prefs: { classify: boolean; autowrite: boolean }): Promise<UserSettings> {
+  const userId = await sessionUserId()
   const { data, error } = await supabase
     .from('user_settings')
     .update({ ai_classify_enabled: prefs.classify, ai_autowrite_enabled: prefs.autowrite })
+    .eq('user_id', userId)
     .select(SETTINGS_COLUMNS)
     .single()
   if (error) throw toApiError(error, { '23514': 'Bật AI phân loại trước khi cho phép tự ghi.' })
