@@ -11,6 +11,7 @@ import { BankLogo } from './BankLogo'
 import { EditCardTransactionDialog } from './EditCardTransactionDialog'
 import { MccPicker } from './MccPicker'
 import { TransactionKindBadge } from '@/components/ui/TransactionKindBadge'
+import { AiResolvedBadge } from '@/components/ui/AiResolvedBadge'
 
 interface CreditCardTransactionRowProps {
   transaction: CreditCardTransaction
@@ -60,6 +61,7 @@ export function CreditCardTransactionRow({ transaction: tx, card }: CreditCardTr
         <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
           <p className="text-xs text-muted-foreground">{formatDisplayDate(tx.transactionDate)}</p>
           <TransactionKindBadge kind={tx.kind} />
+          <AiResolvedBadge transactionId={tx.id} aiResolvedAt={tx.aiResolvedAt} />
           {/* Chỉ báo ngoại lệ: "Đã hạch toán" trên mọi dòng chỉ thêm nhiễu (dòng ngân hàng cũng không hiện) */}
           {isPending && <Badge variant="secondary" className="text-xs px-1.5 py-0">Chờ xử lý</Badge>}
         </div>

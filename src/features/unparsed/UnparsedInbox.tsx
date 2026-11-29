@@ -4,6 +4,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useResolveUnparsed, useUnparsedMessages } from '@/hooks/useUnparsedMessages'
 import { UNPARSED_PAGE_LIMIT } from '@/services/unparsed-messages'
 import type { UnparsedMessage } from '@/types/unparsed'
+import { draftToResolve } from '@/utils/ai-draft'
 import { toast } from 'sonner'
 import { ResolveUnparsedDialog } from './ResolveUnparsedDialog'
 import { UnparsedMessageItem } from './UnparsedMessageItem'
@@ -44,6 +45,14 @@ export function UnparsedInbox() {
     )
   }
 
+  function confirmDraft(m: UnparsedMessage) {
+    if (!m.aiDraft || resolve.isPending) return
+    resolve.mutate(
+      { messageId: m.id, ...draftToResolve(m.aiDraft) },
+      { onError: (err) => toast.error(getErrorMessage(err, 'Không ghi được giao dịch.')) },
+    )
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -81,7 +90,7 @@ export function UnparsedInbox() {
             {messages.map((m) => (
               <UnparsedMessageItem
                 key={m.id} message={m} disabled={resolve.isPending}
-                onRecord={() => setRecording(m)} onMark={(kind) => setMarking({ message: m, kind })}
+                onRecord={() => setRecording(m)} onConfirmDraft={() => confirmDraft(m)} onMark={(kind) => setMarking({ message: m, kind })}
               />
             ))}
           </ul>
@@ -114,7 +123,7 @@ export function UnparsedInbox() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <ResolveUnparsedDialog message={recording} onOpenChange={(open) => { if (!open) setRecording(null) }} />
+      <ResolveUnparsedDialog message={recording} initialDraft={recording?.aiDraft ?? undefined} onOpenChange={(open) => { if (!open) setRecording(null) }} />
     </div>
   )
 }

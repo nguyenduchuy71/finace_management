@@ -13,6 +13,7 @@ import {
 import type { Transaction } from '@/types/account'
 import type { Category } from '@/types/categories'
 import { TransactionKindBadge } from '@/components/ui/TransactionKindBadge'
+import { AiResolvedBadge } from '@/components/ui/AiResolvedBadge'
 
 interface TransactionRowProps {
   transaction: Transaction
@@ -57,6 +58,7 @@ function TransactionRowImpl({ transaction: tx }: TransactionRowProps) {
           {/* body-sm: text-sm font-normal leading-relaxed for date */}
           <p className="body-sm text-muted-foreground mt-0.5 !leading-none">
             {formatDisplayDate(tx.transactionDate)} <TransactionKindBadge kind={tx.kind} />
+            <AiResolvedBadge transactionId={tx.id} aiResolvedAt={tx.aiResolvedAt} />
           </p>
           {/* Category badge for expense transactions */}
           {effectiveCategory && (

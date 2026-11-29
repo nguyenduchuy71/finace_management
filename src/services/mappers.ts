@@ -1,6 +1,6 @@
 import { BankAccountSchema, TransactionSchema } from '@/types/account'
 import { CreditCardSchema, CreditCardTransactionSchema } from '@/types/creditCard'
-import { toInt, toISO } from './row-values'
+import { toInt, toISO, toISOOrNull } from './row-values'
 
 /** Row của bảng `transactions` (snake_case, như PostgREST trả về). */
 export interface TransactionRow {
@@ -22,7 +22,11 @@ export interface TransactionRow {
   mcc?: string | null
   kind?: 'normal' | 'internal_transfer' | 'cashback'
   status: 'pending' | 'posted'
+  /** Embed `ai:unparsed_messages!transaction_id(ai_resolved_at)` — mảng (PostgREST), có thể là object/null. */
+  ai?: AiEmbed[] | AiEmbed | null
 }
+
+type AiEmbed = { ai_resolved_at: string | null }
 
 export interface AccountRow {
   id: string
@@ -50,6 +54,12 @@ export interface CreditCardRow {
   last_updated: string
 }
 
+/** ai_resolved_at của tin gắn với giao dịch (null = không phải giao dịch AI ghi). */
+function aiResolvedAt(ai: TransactionRow['ai']): string | null {
+  const first = Array.isArray(ai) ? ai[0] : ai
+  return toISOOrNull(first?.ai_resolved_at)
+}
+
 /** Trường chung của mọi giao dịch (TK và thẻ); phần còn lại do từng mapper tự thêm. */
 function baseTransactionFields(row: TransactionRow) {
   const amount = toInt(row.amount)
@@ -61,6 +71,7 @@ function baseTransactionFields(row: TransactionRow) {
     kind: row.kind,
     status: row.status,
     transactionDate: toISO(row.transaction_date),
+    aiResolvedAt: aiResolvedAt(row.ai),
   }
 }
 

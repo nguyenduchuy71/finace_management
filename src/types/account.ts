@@ -39,6 +39,8 @@ export const TransactionSchema = z.object({
   type: z.enum(['income', 'expense']),
   status: z.enum(['pending', 'posted']),
   transactionDate: z.string().datetime(),
+  /** Giao dịch do AI tự ghi: thời điểm ghi (quyết định cửa sổ Hoàn tác). null/thiếu = giao dịch thường. */
+  aiResolvedAt: z.string().datetime().nullable().optional(),
   postedDate: z.string().datetime().optional(),
 })
 

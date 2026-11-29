@@ -167,3 +167,51 @@ describe('CRUD tài khoản', () => {
     await expect(deleteAccount(accountId)).rejects.toMatchObject({ code: 'P0002' })
   })
 })
+
+describe('AI: nháp ở hộp tin + dấu AI ghi (embed ai:unparsed_messages!transaction_id)', () => {
+  it('nháp ai_draft map đúng; giao dịch AI ghi có aiResolvedAt, giao dịch tay thì null', async () => {
+    const acc = await createAccount(ACCOUNT)
+    const draft = {
+      amount: -91000, transaction_date: '2031-03-02T09:00:00+07:00', account_id: acc.id,
+      merchant_name: 'Circle K', description: 'Circle K', kind: 'normal',
+      failed_guards: ['autowrite_disabled'], would_autowrite: true,
+    }
+    const ins = async (text: string, extra: Record<string, unknown>) => {
+      const { data, error } = await admin.from('unparsed_messages')
+        .insert({ user_id: userId, raw_text: MARK + text, suggested_kind: 'transaction', reason: 'no_match', ...extra })
+        .select('id').single()
+      if (error) throw error
+      return data.id as string
+    }
+    {
+      const aiMsg = await ins('ai -91,000 VND', { ai_classified_at: new Date().toISOString(), ai_draft: draft, ai_kind: 'transaction' })
+      const manualMsg = await ins('tay -10,000 VND', {})
+
+      // Nháp qua service + Zod
+      const seen = (await getUnparsedMessages()).data.find((m) => m.id === aiMsg)
+      expect(seen?.aiKind).toBe('transaction')
+      expect(seen?.aiDraft).toMatchObject({
+        kind: 'normal', amount: -91000, transactionDate: '2031-03-02T09:00:00+07:00', accountId: acc.id,
+        merchantName: 'Circle K', failedGuards: ['autowrite_disabled'],
+      })
+
+      // ai_resolve_unparsed cần lease của job (p_job_id) -> không dựng được ở đây; ghi bằng đường tính phí thật
+      // rồi đặt đúng dấu mà RPC đó đặt (ai_resolved_at + ai_tx_id) bằng service_role.
+      const aiTx = await resolve(aiMsg, 'normal', {
+        amount: -91000, transactionDate: draft.transaction_date, accountId: acc.id, description: 'Circle K',
+      })
+      const mark = await admin.from('unparsed_messages')
+        .update({ ai_resolved_at: new Date().toISOString(), ai_tx_id: aiTx }).eq('id', aiMsg)
+      if (mark.error) throw mark.error
+      const manualTx = await resolve(manualMsg, 'normal', {
+        amount: -10000, transactionDate: '2031-03-02T10:00:00+07:00', accountId: acc.id,
+      })
+
+      const list = (await getTransactions(acc.id)).data
+      const ai = list.find((t) => t.id === aiTx)
+      expect(ai?.aiResolvedAt).toMatch(/Z$/)
+      expect(list.find((t) => t.id === manualTx)?.aiResolvedAt).toBeNull()
+    }
+  })
+})
+

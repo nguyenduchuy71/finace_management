@@ -229,3 +229,13 @@ describe('CreditCardTransactionRow — sửa giao dịch', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 })
+
+describe('CreditCardTransactionRow — badge AI', () => {
+  it('chỉ giao dịch AI ghi mới có badge; trong cửa sổ có Hoàn tác', () => {
+    const a = renderRow()
+    expect(screen.queryByText(/^AI/)).not.toBeInTheDocument()
+    a.unmount()
+    renderRow({ ...base, aiResolvedAt: new Date(Date.now() - 86_400_000).toISOString() })
+    expect(screen.getByRole('button', { name: /hoàn tác/i })).toBeInTheDocument()
+  })
+})
