@@ -1,7 +1,7 @@
 // Khớp tài khoản/thẻ cho verdict. Model không chắc bank hay thẻ -> thử CẢ HAI loại và chỉ nhận khi
 // tổng đúng 1 kết quả (TK + thẻ cùng đuôi = mơ hồ = null). `source` của tin = bank_name (so chính xác).
 
-import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.115.0'
 import { resolveRefs } from '../parse-transaction/ingest.ts'
 import type { ParsedTransaction } from '../parse-transaction/types.ts'
 import type { AiVerdict, Refs } from './ai-types.ts'

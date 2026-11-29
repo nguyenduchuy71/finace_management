@@ -5,7 +5,7 @@
 // Secret: supabase secrets set RECONCILE_SECRET=<chuỗi ngẫu nhiên dài>; scheduler gọi POST mỗi ~5 phút.
 
 import { serve } from 'https://deno.land/std@0.203.0/http/server.ts'
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { createClient } from 'npm:@supabase/supabase-js@2.115.0'
 import { loadPaymentConfig } from '../_shared/payment-config.ts'
 import type { PaymentDb } from '../_shared/payment-types.ts'
 

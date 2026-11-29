@@ -1,7 +1,7 @@
 // resolveRefs với DB giả lập trong bộ nhớ: áp đúng các bộ lọc eq/like/limit mà code gọi,
 // nên test bắt được cả lỗi quên lọc user_id / bank_name.
 import { assertEquals } from 'https://deno.land/std@0.203.0/assert/mod.ts'
-import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.115.0'
 import { resolveRefs } from './ingest.ts'
 import type { ParsedTransaction } from './types.ts'
 
