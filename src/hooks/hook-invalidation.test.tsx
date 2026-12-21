@@ -55,6 +55,7 @@ function setup<T>(useHook: () => T) {
 
 const CARD_SET = [
   ['creditCards'], ['creditCardTransactions'], ['dashboardStats'], ['cashbackRules'], ['cardCycleExpenses'],
+  ['spendTargets'], ['targetChecks'], ['cashbackReceipts'],
 ]
 const ACCOUNT_SET = [['accounts'], ['transactions'], ['dashboardStats']]
 

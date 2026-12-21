@@ -8,7 +8,7 @@ import type { BillingCycle } from '@/utils/billingCycle'
 const card: CreditCard = {
   id: 'c1', bankName: 'VPBank', cardName: 'VPBank StepUp', cardNumber: '****1234', cardType: 'mastercard',
   currency: 'VND', creditLimit: 50_000_000, currentBalance: 0, statementDate: 9, paymentDueDate: 29,
-  cashbackMonthlyCap: null, lastUpdated: '2026-01-01T00:00:00Z',
+  cashbackMonthlyCap: null, targetPeriod: 'statement_cycle', lastUpdated: '2026-01-01T00:00:00Z',
 }
 
 describe('CardVisual', () => {

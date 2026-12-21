@@ -24,6 +24,10 @@ function useInvalidateCardData() {
       qc.invalidateQueries({ queryKey: QK.dashboardStats }),
       qc.invalidateQueries({ queryKey: QK.cashbackRules }),
       qc.invalidateQueries({ queryKey: QK.cardCycleExpenses }),
+      // Xoá thẻ cascade mục tiêu + trạng thái kỳ + xác nhận hoàn tiền; đổi kỳ mục tiêu đổi khoá kỳ.
+      qc.invalidateQueries({ queryKey: QK.spendTargets }),
+      qc.invalidateQueries({ queryKey: QK.targetChecks }),
+      qc.invalidateQueries({ queryKey: QK.cashbackReceipts }),
     ])
 }
 
