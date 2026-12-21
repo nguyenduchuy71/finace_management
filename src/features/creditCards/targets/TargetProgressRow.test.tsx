@@ -63,4 +63,17 @@ describe('TargetProgressRow', () => {
     await u.click(screen.getByRole('radio', { name: 'Đã xong' }))
     expect(onChangeStatus).toHaveBeenCalledWith('done')
   })
+
+  it('bàn phím: chỉ lựa chọn đang bật trong thứ tự Tab; mũi tên phải chọn lựa chọn kế', async () => {
+    const u = userEvent.setup()
+    const { onChangeStatus } = renderRow()
+    expect(screen.getAllByRole('radio').map((r) => r.tabIndex)).toEqual([0, -1, -1])
+    await u.tab()
+    expect(screen.getByRole('radio', { name: 'Tự động' })).toHaveFocus()
+    await u.keyboard('{ArrowRight}')
+    expect(onChangeStatus).toHaveBeenCalledWith('done')
+    expect(screen.getByRole('radio', { name: 'Đã xong' })).toHaveFocus()
+    await u.keyboard('{ArrowLeft}{ArrowLeft}')
+    expect(onChangeStatus).toHaveBeenLastCalledWith('skipped') // vòng về cuối
+  })
 })

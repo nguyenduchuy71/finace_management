@@ -46,7 +46,7 @@ export async function listSpendTargets(): Promise<SpendTarget[]> {
 
 /**
  * Tạo (`id = null`) hoặc sửa mục tiêu của thẻ. Không gửi `user_id`: cột có default auth.uid() và RLS
- * kiểm thẻ thuộc user. Sửa 0 dòng (đã xoá / của người khác) -> NOT_FOUND thay vì "lưu thành công".
+ * kiểm thẻ thuộc user. Sửa 0 dòng (đã xoá / của người khác / không thuộc thẻ này) -> NOT_FOUND thay vì "lưu thành công".
  */
 export async function saveSpendTarget(cardId: string, id: string | null, values: SpendTargetInput): Promise<SpendTarget> {
   const row = {
@@ -57,7 +57,7 @@ export async function saveSpendTarget(cardId: string, id: string | null, values:
     note: values.note,
   }
   const query = id
-    ? supabase.from('card_spend_targets').update(row).eq('id', id).select(COLUMNS)
+    ? supabase.from('card_spend_targets').update(row).eq('id', id).eq('card_id', cardId).select(COLUMNS)
     : supabase.from('card_spend_targets').insert({ ...row, card_id: cardId }).select(COLUMNS)
   const { data, error } = await query
   if (error) throw toApiError(error, WRITE_ERRORS)

@@ -42,7 +42,8 @@ insert into transactions(id,user_id,bank_name,amount,transaction_date,source_typ
  ('dddddddd-e000-4000-a000-000000000001','aaaaaaaa-0000-4000-a000-0000000000e1','LPBank',50000,now(),'credit_card','cccccccc-e000-4000-a000-000000000001','cashback'),
  ('dddddddd-e000-4000-a000-000000000002','aaaaaaaa-0000-4000-a000-0000000000e1','LPBank',-90000,now(),'credit_card','cccccccc-e000-4000-a000-000000000001','normal'),
  ('dddddddd-e000-4000-a000-000000000003','aaaaaaaa-0000-4000-a000-0000000000e1','SHB',30000,now(),'credit_card','cccccccc-e000-4000-a000-000000000002','cashback'),
- ('dddddddd-e000-4000-a000-000000000004','bbbbbbbb-0000-4000-a000-0000000000e2','VPBank',40000,now(),'credit_card','cccccccc-e000-4000-a000-000000000003','cashback');
+ ('dddddddd-e000-4000-a000-000000000004','bbbbbbbb-0000-4000-a000-0000000000e2','VPBank',40000,now(),'credit_card','cccccccc-e000-4000-a000-000000000003','cashback'),
+ ('dddddddd-e000-4000-a000-000000000005','aaaaaaaa-0000-4000-a000-0000000000e1','LPBank',-20000,now(),'credit_card','cccccccc-e000-4000-a000-000000000001','cashback');
 
 \set A '\'aaaaaaaa-0000-4000-a000-0000000000e1\'::uuid'
 \set B '\'bbbbbbbb-0000-4000-a000-0000000000e2\'::uuid'
@@ -99,6 +100,8 @@ select t.check('B update target_period thẻ A -> 0 dòng', t.val('authenticated
 -- ===== receipt: GD phải là cashback và của đúng thẻ
 select t.check('A receipt trỏ GD kind normal -> 42501', t.state('authenticated', :A,
   $$insert into card_cashback_receipts(card_id,period_start,transaction_id) values ('cccccccc-e000-4000-a000-000000000001','2026-10-06','dddddddd-e000-4000-a000-000000000002')$$), '42501');
+select t.check('A receipt trỏ GD cashback số tiền âm -> 42501', t.state('authenticated', :A,
+  $$insert into card_cashback_receipts(card_id,period_start,transaction_id) values ('cccccccc-e000-4000-a000-000000000001','2026-10-06','dddddddd-e000-4000-a000-000000000005')$$), '42501');
 select t.check('A receipt thẻ A1 trỏ GD cashback của thẻ A2 -> 42501', t.state('authenticated', :A,
   $$insert into card_cashback_receipts(card_id,period_start,transaction_id) values ('cccccccc-e000-4000-a000-000000000001','2026-10-06','dddddddd-e000-4000-a000-000000000003')$$), '42501');
 select t.check('A update receipt sang GD của thẻ khác -> 42501', t.state('authenticated', :A,

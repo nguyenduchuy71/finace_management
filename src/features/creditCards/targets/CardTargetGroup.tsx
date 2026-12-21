@@ -17,14 +17,15 @@ function GroupHeader({ entry }: { entry: CardChecklist }) {
         </p>
         <TargetPeriodLabel period={period} monthly={card.targetPeriod === 'calendar_month'} />
       </div>
-      <span className="money shrink-0 text-xs text-muted-foreground" aria-label={`${done} trên ${rows.length} mục đã xong`}>
-        {done}/{rows.length}
+      <span className="money shrink-0 text-xs text-muted-foreground">
+        <span aria-hidden>{done}/{rows.length}</span>
+        <span className="sr-only">{done} trên {rows.length} mục đã xong</span>
       </span>
     </div>
   )
 }
 
-function GroupBody({ entry }: { entry: CardChecklist }) {
+function GroupBody({ entry, withCashback = true }: { entry: CardChecklist; withCashback?: boolean }) {
   return (
     <div className="space-y-2">
       {entry.unassignedMccCount > 0 && (
@@ -33,7 +34,7 @@ function GroupBody({ entry }: { entry: CardChecklist }) {
         </p>
       )}
       <TargetRows entry={entry} />
-      <CashbackReceiptRow entry={entry} />
+      {withCashback && <CashbackReceiptRow entry={entry} />}
     </div>
   )
 }
@@ -44,15 +45,18 @@ function GroupBody({ entry }: { entry: CardChecklist }) {
  */
 export function CardTargetGroup({ entry }: { entry: CardChecklist }) {
   if (entry.settled) {
+    // Hoàn tiền kỳ trước chưa nhận vẫn là việc phải làm: để ngoài phần thu gọn.
+    const cashbackPending = entry.cashback.receipt === null
     return (
-      <li>
-        <details className="group rounded-2xl border bg-card p-4 shadow-sm">
+      <li className="space-y-2 rounded-2xl border bg-card p-4 shadow-sm">
+        <details className="group">
           <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
             <GroupHeader entry={entry} />
             <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
           </summary>
-          <div className="mt-3"><GroupBody entry={entry} /></div>
+          <div className="mt-3"><GroupBody entry={entry} withCashback={!cashbackPending} /></div>
         </details>
+        {cashbackPending && <CashbackReceiptRow entry={entry} />}
       </li>
     )
   }

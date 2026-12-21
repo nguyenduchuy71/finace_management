@@ -60,7 +60,7 @@ describe('SpendTargetsEditorDialog', () => {
     setField('Số tiền cần chi / kỳ (đ)', '2.000.000')
     const searchAndFind = async () => {
       await u.click(screen.getByLabelText('MCC (tuỳ chọn)'))
-      await u.type(screen.getByRole('combobox', { name: 'Tìm MCC' }), '5411')
+      fireEvent.change(screen.getByRole('combobox', { name: 'Tìm MCC' }), { target: { value: '5411' } })
       return screen.findByRole('option', { name: /^5411/ })
     }
     await u.click(await searchAndFind())

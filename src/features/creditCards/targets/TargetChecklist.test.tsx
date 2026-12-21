@@ -114,6 +114,9 @@ describe('TargetChecklist (mount thật)', () => {
     const items = screen.getAllByRole('listitem').filter((li) => li.parentElement?.parentElement?.className.includes('space-y-3'))
     expect(items.map((li) => li.querySelector('p')?.textContent)).toEqual([expect.stringContaining('Thẻ B'), expect.stringContaining('Thẻ A')])
     expect(group('Thẻ A').querySelector('details')).not.toHaveAttribute('open')
+
+    // Hoàn tiền kỳ trước chưa nhận vẫn hiện ngoài phần thu gọn
+    expect(within(group('Thẻ A')).getByRole('button', { name: 'Xác nhận đã nhận hoàn tiền kỳ trước — Thẻ A' })).toBeVisible()
   })
 
   it('chưa có mục tiêu nào: EmptyState + nút về Từng thẻ, không tải GD', async () => {

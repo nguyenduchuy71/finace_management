@@ -105,7 +105,7 @@ drop policy if exists own_check_delete on public.card_target_checks;
 create policy own_check_delete on public.card_target_checks
   for delete to authenticated using (auth.uid() = user_id);
 
--- Receipt trỏ GD thì GD phải của user, của ĐÚNG thẻ này và là hoàn tiền (kind = 'cashback').
+-- Receipt trỏ GD thì GD phải của user, của ĐÚNG thẻ này và là tiền hoàn về (kind = 'cashback', amount > 0).
 drop policy if exists own_receipt_select on public.card_cashback_receipts;
 create policy own_receipt_select on public.card_cashback_receipts
   for select to authenticated using (auth.uid() = user_id);
@@ -116,8 +116,8 @@ create policy own_receipt_insert on public.card_cashback_receipts
     and exists (select 1 from public.credit_cards c where c.id = card_id and c.user_id = auth.uid())
     and (transaction_id is null or exists (
       select 1 from public.transactions t
-      where t.id = transaction_id and t.user_id = auth.uid()
-        and t.card_id = card_cashback_receipts.card_id and t.kind = 'cashback')));
+      where t.id = card_cashback_receipts.transaction_id and t.user_id = auth.uid()
+        and t.card_id = card_cashback_receipts.card_id and t.kind = 'cashback' and t.amount > 0)));
 drop policy if exists own_receipt_update on public.card_cashback_receipts;
 create policy own_receipt_update on public.card_cashback_receipts
   for update to authenticated using (auth.uid() = user_id)
@@ -125,8 +125,8 @@ create policy own_receipt_update on public.card_cashback_receipts
     and exists (select 1 from public.credit_cards c where c.id = card_id and c.user_id = auth.uid())
     and (transaction_id is null or exists (
       select 1 from public.transactions t
-      where t.id = transaction_id and t.user_id = auth.uid()
-        and t.card_id = card_cashback_receipts.card_id and t.kind = 'cashback')));
+      where t.id = card_cashback_receipts.transaction_id and t.user_id = auth.uid()
+        and t.card_id = card_cashback_receipts.card_id and t.kind = 'cashback' and t.amount > 0)));
 drop policy if exists own_receipt_delete on public.card_cashback_receipts;
 create policy own_receipt_delete on public.card_cashback_receipts
   for delete to authenticated using (auth.uid() = user_id);

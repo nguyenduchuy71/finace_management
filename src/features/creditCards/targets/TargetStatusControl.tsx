@@ -21,13 +21,27 @@ export function TargetStatusControl({ label, auto, value, onChange, disabled }: 
     { status: 'done', text: 'Đã xong' },
     { status: 'skipped', text: 'Không cà' },
   ]
+  const current = Math.max(0, options.findIndex((o) => o.status === value))
+
+  /** Mẫu radio của WAI-ARIA: Tab vào lựa chọn đang bật, mũi tên chuyển + chọn luôn. */
+  function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
+    if (step === 0 || disabled) return
+    e.preventDefault()
+    const next = (current + step + options.length) % options.length
+    const buttons = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')
+    buttons[next]?.focus()
+    onChange(options[next].status)
+  }
+
   return (
-    <div role="radiogroup" aria-label={`Trạng thái kỳ này — ${label}`} className="inline-flex rounded-md border p-0.5">
-      {options.map((o) => {
-        const checked = value === o.status
+    <div role="radiogroup" aria-label={`Trạng thái kỳ này — ${label}`} onKeyDown={onKeyDown} className="inline-flex rounded-md border p-0.5">
+      {options.map((o, i) => {
+        const checked = i === current
         return (
           <button
             key={o.text} type="button" role="radio" aria-checked={checked} disabled={disabled}
+            tabIndex={checked ? 0 : -1}
             onClick={() => { if (!checked) onChange(o.status) }}
             className={cn(
               'min-h-[44px] rounded px-2.5 text-xs font-medium transition-colors sm:min-h-8',
