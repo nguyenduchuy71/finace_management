@@ -27,7 +27,7 @@ Contents: [Quyết định & hàng rào](#quyết-định--hàng-rào) · [Schem
 | Verdict AI | Hành động | Kết quả trên tin |
 |---|---|---|
 | `unknown` | `mark` | `ai_kind='unknown'`, đặt `ai_classified_at`, tin ở lại hộp |
-| `promo` / `card_reminder` | `suggest` | đổi `suggested_kind` (`ai_suggested=true` nếu khác regex); regex đã nói `transaction` thì GIỮ `transaction` |
+| `promo` / `card_reminder` | `suggest` | đổi `suggested_kind` (`ai_suggested=true` nếu khác regex); regex đã nói `transaction` thì GIỮ `transaction`; regex `promo` + AI `card_reminder` thì GIỮ `promo`; AI `promo` trên tin CÓ số tiền mà regex không nói promo → `unknown` (không ẩn/purge) |
 | `transaction` thiếu số tiền / chiều | `suggest` | `suggested_kind='transaction'` |
 | `transaction` có số tiền | `draft` hoặc `autowrite` | `ai_draft` (nháp 1 chạm); `autowrite` chỉ khi qua mọi hàng rào |
 
@@ -45,12 +45,14 @@ Hàng rào đối chiếu verdict với văn bản **gốc** (chưa che). Mã tr
 `would_autowrite=true` khi **chỉ còn** `autowrite_disabled` lỗi: dùng để đo khi dry-run. `kind` = `internal_transfer`
 nếu `detectInternalTransfer` nhận diện, còn lại `normal`. Autowrite chỉ ghi `normal` / `internal_transfer`.
 
+`card_reminder` chỉ cho sao kê/hạn thanh toán thẻ tín dụng; thông báo dịch vụ và nhắc hoá đơn điện/nước là `promo` (prompt + `decide()`, 2026-12-21).
+
 Luật recall: AI không bao giờ hạ tin regex `transaction` xuống promo; tin AI gắn promo bị xoá sau 7 ngày như tin regex
 (`purgeStalePromos` đọc `suggested_kind`, không đọc `ai_suggested`).
 
 ### Schema & RPC
 
-Migrations `20261129100000` → `20261129130000` (áp theo thứ tự; bản sau thay chữ ký bản trước):
+Migrations `20261129100000` → `20261129130000` + `20261221110000` (áp theo thứ tự; bản sau thay chữ ký bản trước):
 
 - `user_settings`: `ai_classify_enabled`, `ai_autowrite_enabled` (default false, `CHECK` autowrite ⇒ classify),
   `ai_consent_at` (trigger `trg_user_settings_ai_flags` đặt khi bật; tắt classify thì tự tắt autowrite).
@@ -81,7 +83,8 @@ Migrations `20261129100000` → `20261129130000` (áp theo thứ tự; bản sau
 - **Attempt accounting:** mỗi lần claim thật (không dry-run) tăng `ai_attempts` cho mọi tin trong lô, KỂ CẢ khi report
   không về (worker crash, lease hết hạn) và khi verdict invalid (không đặt `ai_classified_at`). Đạt `MAX_ATTEMPTS` (mặc định 3)
   thì tin rời hàng đợi AI vĩnh viễn. Dry-run (`AI_DRY_RUN=true`) không đốt lượt thử (`p_count_attempt=false`), nhưng
-  VẪN tiêu quota đêm.
+  VẪN tiêu quota đêm. Dry-run claim mỗi tin tối đa 1 lần/đêm (`20261221110000`): probe không đánh dấu tin, trước đó
+  cùng ~20 tin bị claim lại 10 lần/đêm tới hết quota (prod 2026-12-21).
 - `guard_unparsed_update` có ngoại lệ hẹp cho Hoàn tác (xem dưới). Các ngoại lệ cũ (FK `set null`) giữ nguyên.
 - Nháp `ai_draft` chỉ chứa số tiền, ngày, merchant ngắn đã kiểm có trong tin, refs, `kind`, mã guard. Không có `raw_text`.
 

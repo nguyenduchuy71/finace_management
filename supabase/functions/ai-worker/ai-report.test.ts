@@ -16,7 +16,8 @@ Deno.test('report: tx verdict -> nháp (autowrite tắt ở server), promo -> su
   const patch = a1.args.p_patch as Record<string, Record<string, unknown>>
   assertEquals([patch.ai_kind, patch.suggested_kind, patch.ai_draft.would_autowrite], ['transaction', 'transaction', true])
   assertEquals(patch.ai_draft.failed_guards, ['autowrite_disabled'])
-  assertEquals((a2.args.p_patch as Record<string, unknown>).suggested_kind, 'promo')
+  // Fixture RAW có số tiền: AI promo một mình không được ẩn tin -> unknown (decide, 2026-12-21)
+  assertEquals((a2.args.p_patch as Record<string, unknown>).suggested_kind, 'unknown')
   assertEquals(db.rpcCalls.some((c) => c.name === 'ai_resolve_unparsed'), false) // KHÔNG BAO GIỜ khi cờ server tắt
 })
 

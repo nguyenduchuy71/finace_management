@@ -13,17 +13,17 @@
 //     không ghi ngày), đánh dấu resolved + kind + transaction_id.
 //   - parse được nhưng CHƯA có TK/thẻ khớp -> giữ trong hộp, suggested_kind = 'transaction'
 //     (ghi giao dịch mồ côi thì dashboard đếm mà danh sách không hiện). Tạo TK rồi chạy lại.
-//   - không parse được -> chỉ cập nhật suggested_kind.
-// Chạy song song với web an toàn: tin bị user xử lý giữa chừng -> xoá giao dịch vừa tạo (lostRace).
-// Ghi giao dịch qua RPC ingest_transaction nên TRỪ 1 credit như đường Shortcut; hết credit thì tin giữ nguyên
-// trong hộp (stats.noCredit), không tạo thêm tin treo trùng. Giao dịch bị xoá do lostRace được hoàn credit (RPC nguyên tử discard_backfilled_tx).
-// Chạy lại nhiều lần an toàn: tin đã resolved bị bỏ qua; nếu giao dịch cùng raw_text đã
-// tồn tại (lần trước insert xong nhưng update tin lỗi) thì liên kết thay vì insert lần 2.
+//   - không parse được -> cập nhật suggested_kind khi đổi (giữ gợi ý AI, xem backfill-suggested-kind.ts).
+// Bỏ qua tin no_credit. Chạy song song với web an toàn (lostRace -> xoá + hoàn credit qua discard_backfilled_tx).
+// Ghi qua RPC ingest_transaction nên TRỪ 1 credit; hết credit thì tin giữ nguyên (stats.noCredit). Chạy lại an toàn:
+// tin resolved bị bỏ qua; giao dịch cùng raw_text đã tồn tại thì liên kết thay vì insert lần 2.
 
 import { createClient } from 'npm:@supabase/supabase-js@2.115.0'
 import { normalizeInput } from './helpers.ts'
 import { parseOwnerNames } from './internal-transfer.ts'
-import { classifyUnparsed } from './classify-unparsed.ts'
+import { classifyUnparsed, type SuggestedKind } from './classify-unparsed.ts'
+import { nextSuggestedKind } from './backfill-suggested-kind.ts'
+import { PROMO_RETENTION_DAYS } from './unparsed-retention.ts'
 import { ingestParsed } from './credit-ingest.ts'
 import { parseNotification, resolveRefs } from './ingest.ts'
 
@@ -37,19 +37,26 @@ const apply = Deno.args.includes('--apply')
 const owners = parseOwnerNames(Deno.env.get('OWNER_NAMES'))
 const db = createClient(url, key, { auth: { persistSession: false } })
 
-type Row = { id: string; user_id: string; raw_text: string; received_at: string }
+type Row = {
+  id: string; user_id: string; raw_text: string; received_at: string
+  suggested_kind: SuggestedKind | null; ai_suggested: boolean
+}
 
 const { data: rows, error } = await db
   .from('unparsed_messages')
-  .select('id, user_id, raw_text, received_at')
+  .select('id, user_id, raw_text, received_at, suggested_kind, ai_suggested')
   .eq('resolved', false)
+  .or('reason.is.null,reason.neq.no_credit') // tin treo chờ nạp credit: replay lo, không đụng (giữ reason NULL)
   .order('received_at')
 if (error) throw error
 
 const stats = {
   total: rows.length, inserted: 0, linkedExisting: 0, lostRace: 0, duplicateKept: 0, waitingAccount: 0, noCredit: 0,
   reclassified: {} as Record<string, number>,
+  // "cũ->mới": số tin đổi suggested_kind (nhánh chưa parse); promoPurgeable = tin promo (sau backfill) quá hạn giữ, bị xoá ở lần nhận tin kế tiếp
+  transitions: {} as Record<string, number>, keptAiSuggestion: 0, promoPurgeable: 0,
 }
+const purgeBefore = Date.now() - PROMO_RETENTION_DAYS * 86_400_000
 const waiting: string[] = []
 
 for (const r of rows as Row[]) {
@@ -59,7 +66,15 @@ for (const r of rows as Row[]) {
   if (outcome.status !== 'parsed') {
     const kind = classifyUnparsed(text)
     stats.reclassified[kind] = (stats.reclassified[kind] ?? 0) + 1
-    if (apply) await update(r.id, { suggested_kind: kind })
+    const next = nextSuggestedKind({ current: r.suggested_kind, aiSuggested: r.ai_suggested }, kind)
+    if ((next ?? r.suggested_kind) === 'promo' && Date.parse(r.received_at) < purgeBefore) stats.promoPurgeable++
+    if (next === null) {
+      if (r.ai_suggested && kind !== r.suggested_kind) stats.keptAiSuggestion++
+      continue
+    }
+    const key = `${r.suggested_kind ?? 'null'}->${next}`
+    stats.transitions[key] = (stats.transitions[key] ?? 0) + 1
+    if (apply) await update(r.id, { suggested_kind: next })
     continue
   }
 

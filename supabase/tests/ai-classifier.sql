@@ -475,3 +475,16 @@ select t.check('(M1) user bị khoá -> 42501', t.src(:B, :B, null), '42501');
 update user_settings set suspended_at = null where user_id = :B;
 delete from transactions where user_id = :B;
 select t.check('(M1) giao dịch AI đã bị xoá tay không còn thuộc nguồn -> 0 (hoàn bằng undo_ai theo id, không qua đây)', t.src(:B, :B, null), '0');
+
+-- ===== 12. Dry-run không claim lại tin đã nằm trong job cùng đêm (migration 20261221110000)
+-- Prod 2026-12: probe không đặt ai_classified_at -> cùng 20 tin bị claim 10 lần/đêm, hết quota.
+delete from ai_classify_jobs; delete from unparsed_messages;
+insert into unparsed_messages(id,user_id,raw_text,reason,suggested_kind) values
+ ('aaaaaaaa-c001-4000-a000-000000000001',:A,'dr12','no_match','unknown');
+select t.check('(12) dry-run lần 1 trả tin', t.cn(t.claim_dry(false)), '1');
+update ai_classify_jobs set status = 'done', ended_at = now();
+select t.check('(12) dry-run lần 2 cùng đêm (job trước đã done) -> 0', t.cn(t.claim_dry(false)), '0');
+select t.check('(12) claim thường cùng đêm vẫn trả tin (real mode không bị chặn)', t.cn(t.claim_dry(true)), '1');
+update ai_classify_jobs set night = night - 1, status = 'done', ended_at = now();
+update unparsed_messages set ai_attempts = 0;
+select t.check('(12) đêm sau dry-run lại được claim', t.cn(t.claim_dry(false)), '1');

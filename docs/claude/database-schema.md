@@ -188,7 +188,7 @@ nếu thiếu). **Production:** bật Database → Extensions → `pg_cron`, r�
 
 ---
 
-## AI nightly classifier (migrations `20261129100000` → `20261129130000`)
+## AI nightly classifier (migrations `20261129100000` → `20261129130000`, `20261221110000`)
 
 Chi tiết schema (cột `user_settings.ai_*`, `unparsed_messages.ai_*`, bảng `ai_classify_jobs`), 5 RPC (`ai_claim_candidates`,
 `ai_apply_result`, `ai_resolve_unparsed`, `undo_ai_resolution`, `undo_ai_for_source`), quyền, quota và ngoại lệ trigger Hoàn tác: **`ai-classifier.md`**.

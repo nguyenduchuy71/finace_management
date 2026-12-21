@@ -1,5 +1,6 @@
 // Quyết định THUẦN từ verdict + hàng rào. Phase 3 (edge) chỉ áp dụng kết quả.
 // Luật recall: regex nói `transaction` thì AI KHÔNG được hạ xuống promo (promo bị purge sau 7 ngày).
+// Regex nói `promo` thì AI không đổi sang `card_reminder` (card_reminder chỉ cho thẻ tín dụng).
 
 import { detectInternalTransfer, normalizeOwnerNames, normalizeVN } from '../parse-transaction/internal-transfer.ts'
 import { amountInText, dateWithin, last4InText, notPromo } from './ai-guards.ts'
@@ -20,6 +21,8 @@ export interface DecideInput {
 }
 
 const VN_OFFSET_MS = 7 * 3_600_000
+// Số tiền có đơn vị: tin có tiền thì AI không được tự ẩn thành promo (promo bị purge sau 7 ngày).
+const MONEY = /\d{1,3}(?:[.,]\d{3})+\s*(?:VND|đ|₫)/i
 const PLACEHOLDER = /\[(?:SO_DU|TEN|SDT|OTP)\]|\*{4}/
 
 function vnDay(iso: string): string {
@@ -48,8 +51,11 @@ export function decide(i: DecideInput): Decision {
 
   if (v.kind !== 'transaction') {
     // Regex đã nói `transaction` thì AI không được hạ xuống loại nào khác (recall).
-    const keep = i.regexSuggested === 'transaction'
-    const suggestedKind: SuggestedKind = keep ? 'transaction' : v.kind
+    // Regex đã nói `promo` (hoá đơn, thông báo dịch vụ) thì AI không đổi sang `card_reminder` (quyết định 2026-12-21).
+    const keep = i.regexSuggested === 'transaction' || (i.regexSuggested === 'promo' && v.kind === 'card_reminder')
+    // AI một mình gắn promo cho tin CÓ số tiền: để `unknown` (user thấy) thay vì ẩn + xoá một giao dịch có thể là thật.
+    const unsafePromo = v.kind === 'promo' && i.regexSuggested !== 'promo' && MONEY.test(i.raw)
+    const suggestedKind: SuggestedKind = keep && i.regexSuggested ? i.regexSuggested : unsafePromo ? 'unknown' : v.kind
     return { action: AiDecisionAction.Suggest, suggestedKind, aiSuggested: suggestedKind !== i.regexSuggested }
   }
 
