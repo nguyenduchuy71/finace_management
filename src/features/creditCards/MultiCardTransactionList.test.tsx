@@ -22,7 +22,7 @@ import { pickMcc } from '@/test/mcc-picker-helpers'
 
 const mkCard = (id: string, bankName: string, cardName: string, last4: string): CreditCard => ({
   id, bankName, cardName, cardNumber: `****${last4}`, cardType: 'visa', currency: 'VND', creditLimit: 0,
-  currentBalance: 0, statementDate: 15, paymentDueDate: 5, cashbackMonthlyCap: null, lastUpdated: '2026-01-01T00:00:00Z',
+  currentBalance: 0, statementDate: 15, paymentDueDate: 5, cashbackMonthlyCap: null, targetPeriod: 'statement_cycle', lastUpdated: '2026-01-01T00:00:00Z',
 })
 const SHB = mkCard('c-shb', 'SHB', 'SHB Visa', '1111')
 const VP = mkCard('c-vp', 'VPBank', 'VPBank StepUp', '2222')

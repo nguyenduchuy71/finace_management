@@ -16,6 +16,8 @@ src/
 │   │                    #   BillingCycleGroup, BillingCycleInfoCard, CreditCardTransactionRow (chọn MCC, nút Sửa),
 │   │                    #   MccPicker (chọn MCC có tìm kiếm), EditCardTransactionDialog,
 │   │                    #   CashbackSummary / CashbackRulesEditor / CashbackRuleForm, BankLogo
+│   │                    #   targets/: mục tiêu cà thẻ — SpendTargetsSection ("Từng thẻ"), SpendTargetsEditorDialog + SpendTargetForm,
+│   │                    #   TargetChecklist (?view=targets) + CardTargetGroup / CashbackReceiptRow / TargetProgressRow (docs/card-spend-targets.md)
 │   ├── dashboard/       # StatCard, NetCashFlowCard, CategoryChart, DashboardDatePicker, BudgetProgressSection (bố cục bento)
 │   ├── chatbot/         # TẮT 2026-11-29: AppShell không mount ChatButton/ChatPanel; code còn lại, chưa xoá (ChatPanel, ChatMessage, ChatInput,
 │   │                    #   ChatSettings, ChatButton, chat-context, useChatApi, regenerate-registry, ConversationStarters)
@@ -113,6 +115,8 @@ src/
 | `useBudgetAlerts(breakdown, budgets)` | `{ alerts, warningCount, overbudgetCount }` — fires Sonner toasts |
 | `useDebounced(value, delayMs)` | Debounced value |
 | `useUnparsedMessages(includePromo)` / `useUnparsedCount()` / `useResolveUnparsed()` | Hộp tin chưa phân loại (200 tin mới nhất, không phân trang) |
+| `useSpendTargets()` / `useSaveSpendTarget(cardId)` / `useDeleteSpendTarget()` / `useTargetChecks` / `useSetTargetCheck` / `useCashbackReceipts` / `useSetCashbackReceipt` | Mục tiêu cà thẻ + trạng thái kỳ + xác nhận hoàn tiền |
+| `useTargetChecklist()` | `{ checklist, cardCount, isLoading, isError, refetch }` — tiến độ kỳ hiện tại mọi thẻ có mục tiêu. GD kỳ dưới key `['cardCycleExpenses', 'targets', from, to]` (KHÔNG `creditCardTransactions`), `now` không nằm trong key |
 | `useUndoAiTransaction()` | Mutation Hoàn tác giao dịch AI (`undo_ai`); thành công → invalidate giao dịch, hộp tin, dashboard, credit; lỗi → toast + tải lại |
 | `useCreateAccount()` / `useUpdateAccount(a)` / `useDeleteAccount()` / `useAccountTransactionCount(id)` | CRUD tài khoản ngân hàng |
 | `useApiKeys()` / `useCreateApiKey()` / `useRevokeApiKey()` | API key cho Shortcut; `mutateAsync` của tạo trả key đầy đủ (không toast key) |

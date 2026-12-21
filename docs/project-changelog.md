@@ -13,6 +13,19 @@ Plan: `plans/261221-1325-unparsed-reminder-promo-classification/` (phase 1–4).
 - `backfill-unparsed.ts` (phase 4): bỏ qua tin `no_credit`, không ghi đè gợi ý AI (chỉ nâng lên `transaction`), in bảng `cũ->mới` + số tin promo sẽ bị purge.
 - Ops 2026-12-21: prod đặt `AI_DRY_RUN=false` + deploy lại `ai-worker` (auto-ghi vẫn tắt).
 
+## 2026-12-21 — Mục tiêu cà thẻ tín dụng (thay tab CARD của Google Sheet)
+
+Plan: `plans/261221-1303-card-spend-target-checklist/`. Tài liệu: `docs/card-spend-targets.md`.
+
+### Thêm
+- Mục tiêu chi tiêu theo thẻ/kỳ: có MCC thì app tự cộng chi tiêu, không MCC thì đánh dấu tay; mọi mục tiêu đặt được "Không cà" cho kỳ.
+- Kỳ chọn theo thẻ (`credit_cards.target_period`): kỳ sao kê (mặc định) hoặc tháng dương lịch — ô "Kỳ mục tiêu cà" ở form Sửa thẻ.
+- Tab "Từng thẻ": khối "Mục tiêu cà kỳ này" + dialog quản lý mục tiêu. Tab mới `/credit-cards?view=targets`: checklist mọi thẻ,
+  thẻ chưa xong + hạn gần lên trước, thẻ xong hết thu gọn.
+- Hoàn tiền kỳ trước: gợi ý GD `cashback` về trong 45 ngày sau kỳ, xác nhận 1 chạm hoặc tick tay.
+- Migration `20261221100000`: 3 bảng `card_spend_targets`, `card_target_checks`, `card_cashback_receipts` (RLS cha thuộc user,
+  `not_suspended`); test `supabase/tests/card-spend-targets-rls.sql`.
+
 ## 2026-11-29 — AI nightly classifier cho hộp tin (tự host, opt-in)
 
 Plan: `plans/261129-0845-ai-nightly-unparsed-classifier/` (phase 0–7). Repo worker PRIVATE `vi-jade-ai-worker`.

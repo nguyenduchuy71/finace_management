@@ -24,7 +24,7 @@ import { pickMcc } from '@/test/mcc-picker-helpers'
 const card: CreditCard = {
   id: 'card-1', bankName: 'SHB', cardName: 'SHB Visa', cardNumber: '****x265', cardType: 'visa',
   currency: 'VND', creditLimit: 0, currentBalance: 0, statementDate: 9, paymentDueDate: 29,
-  cashbackMonthlyCap: null,
+  cashbackMonthlyCap: null, targetPeriod: 'statement_cycle',
   lastUpdated: '2026-01-01T00:00:00Z',
 }
 const food: CashbackRule = { id: 'r-food', cardId: 'card-1', mcc: '5812', ratePercent: 5, minCycleSpend: 3_000_000, capPerCycle: 200_000, tiers: [] }

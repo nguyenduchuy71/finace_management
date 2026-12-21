@@ -6,7 +6,7 @@ import type { CreditCard } from '@/types/creditCard'
 
 const mk = (id: string, cardName: string, bankName = 'SHB'): CreditCard => ({
   id, bankName, cardName, cardNumber: `****${id.padStart(4, '0')}`, cardType: 'visa', currency: 'VND',
-  creditLimit: 0, currentBalance: 0, statementDate: 15, paymentDueDate: 5, cashbackMonthlyCap: null,
+  creditLimit: 0, currentBalance: 0, statementDate: 15, paymentDueDate: 5, cashbackMonthlyCap: null, targetPeriod: 'statement_cycle',
   lastUpdated: '2026-01-01T00:00:00Z',
 })
 const CARDS = [mk('1', 'Alpha'), mk('2', 'Beta'), mk('3', 'Gamma'), mk('4', 'Delta'), mk('5', 'Omega')]

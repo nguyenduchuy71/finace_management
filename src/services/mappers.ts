@@ -51,6 +51,7 @@ export interface CreditCardRow {
   statement_date: number
   payment_due_date: number
   cashback_monthly_cap?: number | string | null
+  target_period: string
   last_updated: string
 }
 
@@ -127,6 +128,7 @@ export function mapCreditCard(row: CreditCardRow) {
     statementDate: row.statement_date,
     paymentDueDate: row.payment_due_date,
     cashbackMonthlyCap: row.cashback_monthly_cap == null ? null : toInt(row.cashback_monthly_cap),
+    targetPeriod: row.target_period,
     lastUpdated: toISO(row.last_updated),
   })
 }

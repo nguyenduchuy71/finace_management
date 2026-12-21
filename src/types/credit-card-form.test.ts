@@ -12,6 +12,7 @@ const valid: CardFormInput = {
   statementDate: '5',
   paymentDueDate: '25',
   creditLimit: '50.000.000',
+  targetPeriod: 'statement_cycle',
 }
 
 describe('CARD_NUMBER_PATTERN', () => {
@@ -34,7 +35,7 @@ describe('validateCardForm', () => {
     if (r.ok) {
       expect(r.values).toEqual({
         bankName: 'LPBank', cardName: 'LPBank Visa', cardNumber: '****x265', cardType: 'visa',
-        statementDate: 5, paymentDueDate: 25, creditLimit: 50000000,
+        statementDate: 5, paymentDueDate: 25, creditLimit: 50000000, targetPeriod: 'statement_cycle',
       })
     }
   })
@@ -98,7 +99,7 @@ describe('cardToFormInput', () => {
     const card = {
       id: 'c1', bankName: 'SHB', cardName: 'SHB Visa', cardNumber: '****x265',
       cardType: 'mastercard' as const, currency: 'VND' as const, creditLimit: 12000000,
-      currentBalance: 0, statementDate: 9, paymentDueDate: 29, cashbackMonthlyCap: null, lastUpdated: '2026-01-01T00:00:00Z',
+      currentBalance: 0, statementDate: 9, paymentDueDate: 29, cashbackMonthlyCap: null, targetPeriod: 'statement_cycle' as const, lastUpdated: '2026-01-01T00:00:00Z',
     }
     const r = validateCardForm(cardToFormInput(card))
     expect(r.ok && r.values).toMatchObject({
