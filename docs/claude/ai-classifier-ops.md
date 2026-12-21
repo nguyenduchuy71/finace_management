@@ -13,7 +13,9 @@ Thứ tự deploy: `testing-and-deployment.md` → "AI nightly classifier — th
 | Bật auto-ghi | `AI_AUTOWRITE_ENABLED=true` + user bật cờ con | Chỉ khi đủ TẤT CẢ tiêu chí dưới |
 
 `AI_DRY_RUN=true` là chế độ TÙY CHỌN để kiểm tra pipeline: chỉ ghi `ai_kind`, không gợi ý/nháp (tin vẫn ở hàng đợi, không
-đốt `ai_attempts`, vẫn tiêu quota đêm). Không cần cho rollout thường.
+đốt `ai_attempts`, vẫn tiêu quota đêm; mỗi tin tối đa 1 lần/đêm). Không cần cho rollout thường.
+Kiểm không claim lặp: `select count(distinct m), sum(1) from ai_classify_jobs j, unnest(j.message_ids) m where night = (now() at time zone 'Asia/Ho_Chi_Minh')::date;`
+(hai số phải gần bằng nhau; chỉ lệch khi tin verdict invalid được claim lại ở real mode, tối đa `AI_CLASSIFY_MAX_ATTEMPTS`).
 
 **Tiêu chí bật auto-ghi** (phải đủ cả):
 1. Precision ≥ 99% trên bộ tin thật có nhãn: eval-set phase 0 mở rộng bằng tin dry-run mà user đã chốt, mục tiêu ≥ 200 mẫu `transaction`.

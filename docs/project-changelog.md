@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-21 — Sửa AI dry-run claim lặp
+
+Plan: `plans/261221-1325-unparsed-reminder-promo-classification/` (phase 1).
+
+### Sửa
+- `ai_claim_candidates` (migration `20261221110000`): khi dry-run chỉ claim tin chưa nằm trong job nào cùng đêm. Trước đó probe không
+  đánh dấu tin nên prod claim lại cùng ~20 tin 10 lần/đêm tới hết quota 200 (2026-12-12 → 2026-12-21). Real mode không đổi.
+- Ops 2026-12-21: prod đặt `AI_DRY_RUN=false` + deploy lại `ai-worker` (auto-ghi vẫn tắt).
+
 ## 2026-11-29 — AI nightly classifier cho hộp tin (tự host, opt-in)
 
 Plan: `plans/261129-0845-ai-nightly-unparsed-classifier/` (phase 0–7). Repo worker PRIVATE `vi-jade-ai-worker`.

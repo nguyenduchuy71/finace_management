@@ -82,7 +82,7 @@ Integration credit (`credit-ledger.integration.test.ts`) tự chứa: đưa số
 Chi tiết kiến trúc: `ai-classifier.md`. Rollout, tiêu chí bật auto-ghi, giám sát, xoay secret: `ai-classifier-ops.md`.
 AI KHÔNG dùng pg_cron / pg_net / Vault: runner kéo việc qua edge `ai-worker`.
 
-1. `supabase db push` (migration `20261129100000` → `20261129130000`). Cột mới mặc định tắt, luồng cũ không đổi.
+1. `supabase db push` (migration `20261129100000` → `20261129130000`, sau đó `20261221110000`: dry-run claim mỗi tin tối đa 1 lần/đêm). Cột mới mặc định tắt, luồng cũ không đổi.
 2. NGAY sau đó: `supabase functions deploy resolve-unparsed` (action `undo_ai`) và `supabase functions deploy ai-worker --no-verify-jwt`.
    Function mới trên DB cũ lỗi (thiếu RPC/cột) → luôn `db push` TRƯỚC. `parse-transaction` KHÔNG cần deploy lại.
 3. `supabase secrets set AI_WORKER_SECRET=<ngẫu nhiên ≥ 32 byte> AI_AUTOWRITE_ENABLED=false` (+ `AI_CLASSIFY_MAX_PER_RUN=200`,
