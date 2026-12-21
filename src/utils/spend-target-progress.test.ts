@@ -3,7 +3,7 @@ import type { CreditCard, CreditCardTransaction } from '@/types/creditCard'
 import type { SpendTarget } from '@/types/spend-target'
 import { mockCreditCards } from '@/test/fixtures/creditCards'
 import {
-  computeTargetProgress, suggestCashbackReceipt, buildCardChecklist, CASHBACK_SUGGEST_WINDOW_DAYS,
+  computeTargetProgress, suggestCashbackReceipt, buildCardChecklist, summarizeChecklist, CASHBACK_SUGGEST_WINDOW_DAYS,
 } from './spend-target-progress'
 import { targetPeriod, previousTargetPeriod } from './spend-target-period'
 
@@ -170,5 +170,24 @@ describe('buildCardChecklist', () => {
       receipts: [{ cardId: 'c1', periodStart: '2025-12-16', transactionId: cbTx.id }],
     })
     expect(list[0].cashback.suggestion).toBeNull()
+  })
+})
+
+describe('summarizeChecklist', () => {
+  it('Không cà không tính vào tổng; mục còn ≤ 3 ngày chỉ đếm mục chưa xong; thẻ chưa nhận hoàn tiền', () => {
+    const near: CreditCard = { ...card, id: 'c2', statementDate: 3 } // còn ~3 ngày
+    const t1 = target({ cardId: 'c1', mccs: [] })
+    const t2 = target({ cardId: 'c1', mccs: [] })
+    const t3 = target({ cardId: 'c2', mccs: [] })
+    const t4 = target({ cardId: 'c2', mccs: [] })
+    const list = buildCardChecklist({
+      cards: [card, near], targets: [t1, t2, t3, t4], txs: [], nowISO: NOW,
+      checks: [
+        { targetId: t1.id, periodStart: period.key, status: 'done' },
+        { targetId: t2.id, periodStart: period.key, status: 'skipped' },
+      ],
+      receipts: [{ cardId: 'c1', periodStart: prev.key, transactionId: null }],
+    })
+    expect(summarizeChecklist(list)).toEqual({ done: 1, total: 3, dueSoon: 2, cashbackPending: 1 })
   })
 })

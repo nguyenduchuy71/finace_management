@@ -144,3 +144,20 @@ export function buildCardChecklist({ cards, targets, checks, receipts, txs, nowI
   return result.sort((a, b) =>
     Number(a.settled) - Number(b.settled) || a.period.daysUntilClose - b.period.daysUntilClose)
 }
+
+/** Ngưỡng "sắp hết hạn" của header — trùng mức `urgent` của cycleUrgency. */
+export const DUE_SOON_DAYS = 3
+
+/** Đếm cho header tab "Mục tiêu". "Không cà" không tính vào tổng phải làm. */
+export function summarizeChecklist(list: readonly CardChecklist[]) {
+  const rows = list.flatMap((c) => c.rows)
+  const active = rows.filter((r) => r.status !== 'skipped')
+  return {
+    done: active.filter((r) => r.status === 'done').length,
+    total: active.length,
+    dueSoon: list
+      .filter((c) => c.period.daysUntilClose <= DUE_SOON_DAYS)
+      .reduce((n, c) => n + c.rows.filter((r) => r.status === 'pending').length, 0),
+    cashbackPending: list.filter((c) => c.cashback.receipt === null).length,
+  }
+}

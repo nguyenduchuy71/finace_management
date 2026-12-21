@@ -4,6 +4,7 @@ import { CreditCardSelector } from '@/features/creditCards/CreditCardSelector'
 import { CreditCardTransactionList } from '@/features/creditCards/CreditCardTransactionList'
 import { BillingCycleInfoCard } from '@/features/creditCards/BillingCycleInfoCard'
 import { SpendTargetsSection } from '@/features/creditCards/targets/SpendTargetsSection'
+import { TargetChecklist } from '@/features/creditCards/targets/TargetChecklist'
 import { CardFormDialog } from '@/features/creditCards/CardFormDialog'
 import { DeleteCardDialog } from '@/features/creditCards/DeleteCardDialog'
 import { FilterBar } from '@/components/filters/FilterBar'
@@ -20,13 +21,20 @@ import { EmptyState } from '@/components/empty-state/EmptyState'
 
 /** Form đang thêm thẻ mới, hoặc sửa một thẻ (theo id); null = đóng. */
 type FormMode = { kind: 'create' } | { kind: 'edit'; cardId: string } | null
-/** "Từng thẻ" (mặc định) hoặc "Nhiều thẻ" — nằm trên URL (?view=all) để tải lại không nhảy mục. */
-type View = 'card' | 'all'
+/** "Từng thẻ" (mặc định), "Nhiều thẻ" hoặc "Mục tiêu" — nằm trên URL (?view=all|targets) để tải lại không nhảy mục. */
+type View = 'card' | 'all' | 'targets'
+const OTHER_VIEWS: readonly View[] = ['all', 'targets']
+
+/** Giá trị lạ trên URL -> "Từng thẻ". */
+function parseView(raw: string | null): View {
+  return OTHER_VIEWS.find((v) => v === raw) ?? 'card'
+}
 
 export function CreditCardsPage() {
   const { data: cardsData, isLoading, isError, refetch } = useCreditCards()
   const [params, setParams] = useSearchParams()
-  const view: View = params.get('view') === 'all' ? 'all' : 'card'
+  const view = parseView(params.get('view'))
+  const setView = (v: string) => setParams(v === 'card' ? {} : { view: v }, { replace: true })
   const cardId = useFilterStore((s) => s.cardId)
   // useCreditCards uses useQuery — data is PaginatedResponse<CreditCard> directly
   const cards = cardsData?.data ?? []
@@ -76,10 +84,11 @@ export function CreditCardsPage() {
           action={<Button onClick={openCreate}><Plus className="h-4 w-4" /> Thêm thẻ đầu tiên</Button>}
         />
       ) : (
-        <Tabs value={view} onValueChange={(v) => setParams(v === 'card' ? {} : { view: v }, { replace: true })}>
+        <Tabs value={view} onValueChange={setView}>
           <TabsList>
             <TabsTrigger value="card" className="min-h-[44px]">Từng thẻ</TabsTrigger>
             <TabsTrigger value="all" className="min-h-[44px]">Nhiều thẻ</TabsTrigger>
+            <TabsTrigger value="targets" className="min-h-[44px]">Mục tiêu</TabsTrigger>
           </TabsList>
 
           <TabsContent value="card" className="mt-4 space-y-4">
@@ -104,6 +113,10 @@ export function CreditCardsPage() {
             <MultiCardPicker />
             <FilterBar showExport={false} />
             <MultiCardTransactionList />
+          </TabsContent>
+
+          <TabsContent value="targets" className="mt-4">
+            <TargetChecklist onManageTargets={() => setView('card')} />
           </TabsContent>
         </Tabs>
       )}

@@ -27,6 +27,11 @@ vi.mock('@/features/creditCards/CreditCardSelector', () => ({
 vi.mock('@/features/creditCards/CreditCardTransactionList', () => ({ CreditCardTransactionList: () => <div>tx-list</div> }))
 vi.mock('@/features/creditCards/BillingCycleInfoCard', () => ({ BillingCycleInfoCard: () => <div>cycle-info</div> }))
 vi.mock('@/features/creditCards/targets/SpendTargetsSection', () => ({ SpendTargetsSection: () => <div>spend-targets</div> }))
+vi.mock('@/features/creditCards/targets/TargetChecklist', () => ({
+  TargetChecklist: ({ onManageTargets }: { onManageTargets: () => void }) => (
+    <button onClick={onManageTargets}>target-checklist</button>
+  ),
+}))
 vi.mock('@/components/filters/FilterBar', () => ({
   FilterBar: ({ showExport = true }: { showExport?: boolean }) => <div>filter-bar{showExport ? '' : ' (không xuất)'}</div>,
 }))
@@ -214,5 +219,19 @@ describe('CreditCardsPage — mục Từng thẻ / Nhiều thẻ', () => {
     renderPage('/credit-cards?view=all')
     expect(screen.getByRole('tab', { name: 'Nhiều thẻ' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByText('multi-list')).toBeInTheDocument()
+  })
+
+  it('mở thẳng URL ?view=targets vào mục Mục tiêu; nút trong checklist đưa về Từng thẻ', async () => {
+    renderPage('/credit-cards?view=targets')
+    expect(screen.getByRole('tab', { name: 'Mục tiêu' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByText('tx-list')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByText('target-checklist'))
+    expect(screen.getByRole('tab', { name: 'Từng thẻ' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByTestId('search')).toHaveTextContent(/^$/)
+  })
+
+  it('?view lạ -> Từng thẻ', () => {
+    renderPage('/credit-cards?view=hack')
+    expect(screen.getByRole('tab', { name: 'Từng thẻ' })).toHaveAttribute('aria-selected', 'true')
   })
 })
