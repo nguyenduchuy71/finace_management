@@ -27,7 +27,7 @@ Contents: [Quyết định & hàng rào](#quyết-định--hàng-rào) · [Schem
 | Verdict AI | Hành động | Kết quả trên tin |
 |---|---|---|
 | `unknown` | `mark` | `ai_kind='unknown'`, đặt `ai_classified_at`, tin ở lại hộp |
-| `promo` / `card_reminder` | `suggest` | đổi `suggested_kind` (`ai_suggested=true` nếu khác regex); regex đã nói `transaction` thì GIỮ `transaction` |
+| `promo` / `card_reminder` | `suggest` | đổi `suggested_kind` (`ai_suggested=true` nếu khác regex); regex đã nói `transaction` thì GIỮ `transaction`; regex `promo` + AI `card_reminder` thì GIỮ `promo`; AI `promo` trên tin CÓ số tiền mà regex không nói promo → `unknown` (không ẩn/purge) |
 | `transaction` thiếu số tiền / chiều | `suggest` | `suggested_kind='transaction'` |
 | `transaction` có số tiền | `draft` hoặc `autowrite` | `ai_draft` (nháp 1 chạm); `autowrite` chỉ khi qua mọi hàng rào |
 
@@ -44,6 +44,8 @@ Hàng rào đối chiếu verdict với văn bản **gốc** (chưa che). Mã tr
 
 `would_autowrite=true` khi **chỉ còn** `autowrite_disabled` lỗi: dùng để đo khi dry-run. `kind` = `internal_transfer`
 nếu `detectInternalTransfer` nhận diện, còn lại `normal`. Autowrite chỉ ghi `normal` / `internal_transfer`.
+
+`card_reminder` chỉ cho sao kê/hạn thanh toán thẻ tín dụng; thông báo dịch vụ và nhắc hoá đơn điện/nước là `promo` (prompt + `decide()`, 2026-12-21).
 
 Luật recall: AI không bao giờ hạ tin regex `transaction` xuống promo; tin AI gắn promo bị xoá sau 7 ngày như tin regex
 (`purgeStalePromos` đọc `suggested_kind`, không đọc `ai_suggested`).

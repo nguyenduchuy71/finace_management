@@ -16,8 +16,8 @@ Deno.test('few-shot: verdict hợp lệ theo parseAiVerdict, đã che sẵn (mas
   }
 })
 
-Deno.test('few-shot: đủ 4 mẫu tổng hợp, đủ kind', () => {
-  assertEquals(FEW_SHOT.length, 4)
+Deno.test('few-shot: đủ 5 mẫu tổng hợp, đủ kind', () => {
+  assertEquals(FEW_SHOT.length, 5)
   assertEquals(new Set(FEW_SHOT.map((s) => s.verdict.kind)).size, 3)
 })
 
@@ -29,4 +29,11 @@ Deno.test('ngân sách prompt (ký tự ≈ token*3) và thứ tự: tiền tố
   const msgs = buildMessages('TIN')
   assertEquals(msgs.slice(0, prefix.length), prefix)
   assertEquals(msgs.at(-1), { role: 'user', content: 'TIN' })
+})
+
+Deno.test('prompt: card_reminder chỉ thẻ tín dụng; hoá đơn + thông báo dịch vụ là promo (2026-12-21)', () => {
+  assert(/credit card statement or payment reminder only/.test(SYSTEM_PROMPT))
+  assert(/utility bill/i.test(SYSTEM_PROMPT))
+  assert(/maintenance/.test(SYSTEM_PROMPT))
+  assert(FEW_SHOT.some((s) => s.verdict.kind === 'promo' && /bảo trì/iu.test(s.text)))
 })

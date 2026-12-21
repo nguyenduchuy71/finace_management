@@ -74,9 +74,27 @@ Deno.test('thiếu amount/direction -> chỉ gợi ý transaction', () => {
 
 Deno.test('promo / card_reminder -> suggest, aiSuggested khi khác regex', () => {
   const pv = { ...verdict, kind: 'promo' as const, direction: null, amount: null }
-  assertEquals(run({ verdict: pv }), { action: A.Suggest, suggestedKind: 'promo', aiSuggested: true })
-  assertEquals(run({ verdict: pv, regexSuggested: 'promo' }), { action: A.Suggest, suggestedKind: 'promo', aiSuggested: false })
+  const raw = 'Tạo quỹ nhóm ngay trên ứng dụng, quản lý thu chi tiện lợi' // không có số tiền
+  assertEquals(run({ verdict: pv, raw }), { action: A.Suggest, suggestedKind: 'promo', aiSuggested: true })
+  assertEquals(run({ verdict: pv, raw, regexSuggested: 'promo' }), { action: A.Suggest, suggestedKind: 'promo', aiSuggested: false })
   assertEquals(run({ verdict: { ...pv, kind: 'card_reminder' } }), { action: A.Suggest, suggestedKind: 'card_reminder', aiSuggested: true })
+})
+
+Deno.test('regex promo + AI card_reminder -> GIỮ promo (hoá đơn/thông báo không phải nhắc thẻ, 2026-12-21)', () => {
+  const pv = { ...verdict, kind: 'card_reminder' as const, direction: null, amount: null }
+  assertEquals(run({ verdict: pv, regexSuggested: 'promo' }), { action: A.Suggest, suggestedKind: 'promo', aiSuggested: false })
+  assertEquals(run({ verdict: pv, regexSuggested: 'unknown' }), { action: A.Suggest, suggestedKind: 'card_reminder', aiSuggested: true })
+})
+
+Deno.test('AI promo trên tin CÓ số tiền mà regex không nói promo -> unknown (không ẩn + purge giao dịch thật)', () => {
+  const pv = { ...verdict, kind: 'promo' as const, direction: null, amount: null }
+  const raw = 'Xác thực thành công giao dịch 500.000 VND tại CUA HANG X'
+  assertEquals(run({ verdict: pv, raw, regexSuggested: 'unknown' }), { action: A.Suggest, suggestedKind: 'unknown', aiSuggested: false })
+  assertEquals(run({ verdict: pv, raw, regexSuggested: null }), { action: A.Suggest, suggestedKind: 'unknown', aiSuggested: true })
+  // regex đã nói promo: giữ promo; không có số tiền: AI promo được nhận
+  assertEquals(run({ verdict: pv, raw, regexSuggested: 'promo' }), { action: A.Suggest, suggestedKind: 'promo', aiSuggested: false })
+  assertEquals(run({ verdict: pv, raw: 'Bảo trì hệ thống từ 23:00 đến 02:00', regexSuggested: 'unknown' }),
+    { action: A.Suggest, suggestedKind: 'promo', aiSuggested: true })
 })
 
 Deno.test('regex transaction + AI promo -> GIỮ transaction (không hạ xuống promo)', () => {

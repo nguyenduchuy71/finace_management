@@ -2,12 +2,14 @@
 
 ## 2026-12-21 — Sửa AI dry-run claim lặp
 
-Plan: `plans/261221-1325-unparsed-reminder-promo-classification/` (phase 1–2).
+Plan: `plans/261221-1325-unparsed-reminder-promo-classification/` (phase 1–3).
 
 ### Sửa
 - `ai_claim_candidates` (migration `20261221110000`): khi dry-run chỉ claim tin chưa nằm trong job nào cùng đêm. Trước đó probe không
   đánh dấu tin nên prod claim lại cùng ~20 tin 10 lần/đêm tới hết quota 200 (2026-12-12 → 2026-12-21). Real mode không đổi.
 - `classify-unparsed.ts` (phase 2): nhận thêm nhắc thẻ có dấu, ~20 dạng giao dịch chưa có parser (ACB, BIDV, HDBank, Eximbank, Sacombankpay, MoMo, push Wallet), quảng cáo không emoji (`[QC]`…); thông báo dịch vụ + nhắc hoá đơn → `promo`. Chỉ áp tin MỚI.
+- AI (phase 3): prompt + 1 few-shot coi thông báo dịch vụ / hoá đơn là `promo`, `card_reminder` chỉ thẻ tín dụng; `decide()` giữ `promo` của regex
+  khi AI nói `card_reminder`, và để `unknown` (không ẩn) khi AI một mình gắn `promo` cho tin có số tiền. Phải chạy lại eval PoC (repo private) trước khi deploy `ai-worker`.
 - Ops 2026-12-21: prod đặt `AI_DRY_RUN=false` + deploy lại `ai-worker` (auto-ghi vẫn tắt).
 
 ## 2026-11-29 — AI nightly classifier cho hộp tin (tự host, opt-in)

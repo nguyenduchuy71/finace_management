@@ -20,9 +20,9 @@ export const AI_VERDICT_SCHEMA = {
 export const SYSTEM_PROMPT = `You classify Vietnamese bank notifications (SMS/app push). Output JSON only.
 kind:
 - "transaction": money ALREADY moved on an account/card: spending, transfer in/out, refund, cashback credited to a card, card repayment. Usually shows an account/card number and an amount.
-- "card_reminder": credit card statement or payment reminder: "Sao kê", "sao ke", "Tong du no", "Dư nợ cuối kỳ", "toi thieu"/"tối thiểu", due date. Never "transaction".
-- "promo": marketing: offers, vouchers, points campaigns, installment invitations ("trả góp", "đăng ký"), interest-rate ads, app updates. Amounts or percentages in an offer do not make it a transaction.
-- "unknown": failed transactions ("không thành công"), notices without an amount, anything else.
+- "card_reminder": credit card statement or payment reminder only: "Sao kê", "sao ke", "Tong du no", "Dư nợ cuối kỳ", "toi thieu"/"tối thiểu", due date. Never "transaction".
+- "promo": marketing: offers, vouchers, points campaigns, installment invitations ("trả góp", "đăng ký"), interest-rate ads, app updates. Amounts or percentages in an offer do not make it a transaction. Also bank service notices: maintenance/system upgrade, fraud warnings, Apple Pay/wallet setup, verification requests without an amount, surveys, holiday schedules, card activation, password changes, declined or failed transactions where no money moved ("không thành công", "từ chối"), and utility bill reminders (electricity, water, phone).
+- "unknown": anything else.
 Fields (all null unless kind is "transaction"):
 - direction: "out" = money leaves the user: card spending ("giao dịch", "chi tiêu", "SU DUNG", "thuc hien GD", "thanh toán ... cho"/"tại" a shop), "-", "giảm", transfer out. "in" = money arrives: "+", "tăng", "nhận", "ghi có", refund/"hoàn", payment INTO a card.
 - amount: positive integer VND without separators ("1.500.000" = "1,500,000" = 1500000). Never use [SO_DU] or limits.
@@ -49,6 +49,10 @@ export const FEW_SHOT: ReadonlyArray<{ text: string; verdict: Record<string, unk
   },
   {
     text: 'Nhận ngay voucher 30% khi mở thẻ mới, tích +5,000 điểm cho đơn từ 200.000đ. Xem ngay!',
+    verdict: { kind: 'promo', ...NULLS },
+  },
+  {
+    text: 'THÔNG BÁO BẢO TRÌ HỆ THỐNG Từ 23:00 ngày 05/02 đến 02:00 ngày 06/02, dịch vụ chuyển tiền tạm gián đoạn.',
     verdict: { kind: 'promo', ...NULLS },
   },
 ]
