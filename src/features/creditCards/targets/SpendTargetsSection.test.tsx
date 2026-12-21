@@ -14,12 +14,14 @@ vi.mock('@/services/spend-target-period-state', () => ({
   setCashbackReceipt: vi.fn(), clearCashbackReceipt: vi.fn(),
 }))
 vi.mock('@/services/card-period-activity', () => ({ getCardsPeriodActivity: vi.fn() }))
+vi.mock('@/services/cashbackRules', () => ({ listCardIdsWithCashbackRules: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 import { getCreditCards } from '@/services/creditCards'
 import { listSpendTargets } from '@/services/spend-targets'
 import { listTargetChecks, setTargetCheck, listCashbackReceipts } from '@/services/spend-target-period-state'
 import { getCardsPeriodActivity } from '@/services/card-period-activity'
+import { listCardIdsWithCashbackRules } from '@/services/cashbackRules'
 import { mockCreditCards } from '@/test/fixtures/creditCards'
 import type { CreditCardTransaction } from '@/types/creditCard'
 import type { SpendTarget } from '@/types/spend-target'
@@ -48,6 +50,7 @@ beforeEach(() => {
   vi.mocked(listTargetChecks).mockResolvedValue([])
   vi.mocked(listCashbackReceipts).mockResolvedValue([])
   vi.mocked(getCardsPeriodActivity).mockResolvedValue([tx({}), tx({ id: 't2', mcc: undefined, amount: -50_000 })])
+  vi.mocked(listCardIdsWithCashbackRules).mockResolvedValue([])
   vi.mocked(setTargetCheck).mockResolvedValue()
 })
 

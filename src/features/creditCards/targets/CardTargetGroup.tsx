@@ -34,7 +34,7 @@ function GroupBody({ entry, withCashback = true }: { entry: CardChecklist; withC
         </p>
       )}
       <TargetRows entry={entry} />
-      {withCashback && <CashbackReceiptRow entry={entry} />}
+      {withCashback && entry.cashback && <CashbackReceiptRow entry={entry} cashback={entry.cashback} />}
     </div>
   )
 }
@@ -46,7 +46,8 @@ function GroupBody({ entry, withCashback = true }: { entry: CardChecklist; withC
 export function CardTargetGroup({ entry }: { entry: CardChecklist }) {
   if (entry.settled) {
     // Hoàn tiền kỳ trước chưa nhận vẫn là việc phải làm: để ngoài phần thu gọn.
-    const cashbackPending = entry.cashback.receipt === null
+    const { cashback } = entry
+    const cashbackPending = cashback !== null && cashback.receipt === null
     return (
       <li className="space-y-2 rounded-2xl border bg-card p-4 shadow-sm">
         <details className="group">
@@ -56,7 +57,7 @@ export function CardTargetGroup({ entry }: { entry: CardChecklist }) {
           </summary>
           <div className="mt-3"><GroupBody entry={entry} withCashback={!cashbackPending} /></div>
         </details>
-        {cashbackPending && <CashbackReceiptRow entry={entry} />}
+        {cashbackPending && <CashbackReceiptRow entry={entry} cashback={cashback} />}
       </li>
     )
   }

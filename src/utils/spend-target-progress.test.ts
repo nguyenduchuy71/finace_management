@@ -106,6 +106,8 @@ describe('suggestCashbackReceipt', () => {
   })
 })
 
+const RULES: ReadonlySet<string> = new Set(['c1', 'c2', 'c3'])
+
 describe('buildCardChecklist', () => {
   const card2: CreditCard = { ...card, id: 'c2', statementDate: 3 } // kỳ đóng 03/03 -> hạn gần hơn
   const card3: CreditCard = { ...card, id: 'c3' }                    // không có mục tiêu
@@ -115,12 +117,14 @@ describe('buildCardChecklist', () => {
     const t2 = target({ cardId: 'c2', mccs: [] })
     const t3done = target({ cardId: 'c1', mccs: [] })
     const list = buildCardChecklist({
+      cardIdsWithRules: RULES,
       cards: [card, card2, card3], targets: [t1, t2, t3done], txs: [], receipts: [], nowISO: NOW,
       checks: [{ targetId: t3done.id, periodStart: period.key, status: 'done' }],
     })
     expect(list.map((c) => c.card.id)).toEqual(['c2', 'c1'])
 
     const settled = buildCardChecklist({
+      cardIdsWithRules: RULES,
       cards: [card, card2], targets: [t1, t2], txs: [], receipts: [], nowISO: NOW,
       checks: [{ targetId: t2.id, periodStart: targetPeriod(card2, NOW).key, status: 'skipped' }],
     })
@@ -130,6 +134,7 @@ describe('buildCardChecklist', () => {
   it('override chỉ áp cho đúng khoá kỳ hiện tại', () => {
     const t = target({ mccs: [] })
     const list = buildCardChecklist({
+      cardIdsWithRules: RULES,
       cards: [card], targets: [t], txs: [], receipts: [], nowISO: NOW,
       checks: [{ targetId: t.id, periodStart: prev.key, status: 'done' }],
     })
@@ -138,6 +143,7 @@ describe('buildCardChecklist', () => {
 
   it('dòng giữ thứ tự sort rồi nhãn', () => {
     const list = buildCardChecklist({
+      cardIdsWithRules: RULES,
       cards: [card], txs: [], receipts: [], checks: [], nowISO: NOW,
       targets: [target({ label: 'B', sort: 1 }), target({ label: 'Z', sort: 0 }), target({ label: 'A', sort: 1 })],
     })
@@ -146,30 +152,40 @@ describe('buildCardChecklist', () => {
 
   it('unassignedMccCount chỉ khi thẻ có mục tiêu MCC, chỉ GD chi thường trong kỳ', () => {
     const txs = [tx({}), tx({ mcc: '5812' }), tx({ kind: 'internal_transfer' }), tx({ transactionDate: prev.startISO })]
-    const auto = buildCardChecklist({ cards: [card], targets: [target({})], txs, receipts: [], checks: [], nowISO: NOW })
+    const auto = buildCardChecklist({ cardIdsWithRules: RULES, cards: [card], targets: [target({})], txs, receipts: [], checks: [], nowISO: NOW })
     expect(auto[0].unassignedMccCount).toBe(1)
-    const manual = buildCardChecklist({ cards: [card], targets: [target({ mccs: [] })], txs, receipts: [], checks: [], nowISO: NOW })
+    const manual = buildCardChecklist({ cardIdsWithRules: RULES, cards: [card], targets: [target({ mccs: [] })], txs, receipts: [], checks: [], nowISO: NOW })
     expect(manual[0].unassignedMccCount).toBe(0)
   })
 
   it('hoàn tiền: có receipt -> không gợi ý, kèm GD của receipt; không receipt -> gợi ý', () => {
     const cbTx = tx({ kind: 'cashback', amount: 40_000, transactionDate: period.startISO })
     const withReceipt = buildCardChecklist({
+      cardIdsWithRules: RULES,
       cards: [card], targets: [target({})], txs: [cbTx], checks: [], nowISO: NOW,
       receipts: [{ cardId: 'c1', periodStart: prev.key, transactionId: cbTx.id }],
     })
     expect(withReceipt[0].cashback).toMatchObject({ suggestion: null, receiptTx: { id: cbTx.id } })
-    const none = buildCardChecklist({ cards: [card], targets: [target({})], txs: [cbTx], checks: [], receipts: [], nowISO: NOW })
+    const none = buildCardChecklist({ cardIdsWithRules: RULES, cards: [card], targets: [target({})], txs: [cbTx], checks: [], receipts: [], nowISO: NOW })
     expect(none[0].cashback).toMatchObject({ receipt: null, suggestion: { id: cbTx.id } })
   })
 
   it('GD đã gắn receipt kỳ khác (kỳ trước nữa) không được gợi ý lại', () => {
     const cbTx = tx({ kind: 'cashback', amount: 40_000, transactionDate: period.startISO })
     const list = buildCardChecklist({
+      cardIdsWithRules: RULES,
       cards: [card], targets: [target({})], txs: [cbTx], checks: [], nowISO: NOW,
       receipts: [{ cardId: 'c1', periodStart: '2025-12-16', transactionId: cbTx.id }],
     })
-    expect(list[0].cashback.suggestion).toBeNull()
+    expect(list[0].cashback?.suggestion).toBeNull()
+  })
+
+  it('thẻ chưa có rule hoàn tiền -> cashback null (không có gì để chờ nhận)', () => {
+    const cbTx = tx({ kind: 'cashback', amount: 40_000, transactionDate: period.startISO })
+    const list = buildCardChecklist({
+      cardIdsWithRules: new Set(['c2']), cards: [card], targets: [target({})], txs: [cbTx], checks: [], receipts: [], nowISO: NOW,
+    })
+    expect(list[0].cashback).toBeNull()
   })
 })
 
@@ -181,6 +197,7 @@ describe('summarizeChecklist', () => {
     const t3 = target({ cardId: 'c2', mccs: [] })
     const t4 = target({ cardId: 'c2', mccs: [] })
     const list = buildCardChecklist({
+      cardIdsWithRules: RULES,
       cards: [card, near], targets: [t1, t2, t3, t4], txs: [], nowISO: NOW,
       checks: [
         { targetId: t1.id, periodStart: period.key, status: 'done' },
@@ -189,5 +206,9 @@ describe('summarizeChecklist', () => {
       receipts: [{ cardId: 'c1', periodStart: prev.key, transactionId: null }],
     })
     expect(summarizeChecklist(list)).toEqual({ done: 1, total: 3, dueSoon: 2, cashbackPending: 1 })
+    const noRules = buildCardChecklist({
+      cardIdsWithRules: new Set(), cards: [card, near], targets: [t1, t3], txs: [], checks: [], receipts: [], nowISO: NOW,
+    })
+    expect(summarizeChecklist(noRules).cashbackPending).toBe(0)
   })
 })

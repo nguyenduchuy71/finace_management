@@ -56,6 +56,13 @@ function fail(error: PostgrestError): ApiError {
   return toApiError(error, RULE_ERRORS)
 }
 
+/** Id các thẻ có ít nhất một rule hoàn tiền (RLS giới hạn về thẻ của user). */
+export async function listCardIdsWithCashbackRules(): Promise<string[]> {
+  const { data, error } = await supabase.from('card_cashback_rules').select('card_id')
+  if (error) throw toApiError(error)
+  return [...new Set(((data ?? []) as { card_id: string }[]).map((r) => r.card_id))]
+}
+
 /** Rule của một thẻ: rule theo MCC trước, rule mặc định (mcc NULL) cuối cùng. */
 export async function listCashbackRules(cardId: string) {
   const { data, error } = await supabase

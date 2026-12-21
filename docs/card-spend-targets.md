@@ -23,6 +23,8 @@ Migration: `supabase/migrations/20261221100000_card_spend_targets.sql`. Hoàn ti
 
 ## 3. Hoàn tiền kỳ trước
 
+- Chỉ thẻ có ≥ 1 rule hoàn tiền (`card_cashback_rules`) mới có dòng này và được đếm vào "thẻ chưa nhận hoàn tiền"
+  (`listCardIdsWithCashbackRules`, key `['cashbackRules','cardIds']`; thêm/xoá rule invalidate key này). Thẻ không rule: `cashback = null`.
 - Gợi ý: GD `kind = 'cashback'`, tiền vào, cùng thẻ, về trong `[kỳ trước.end, +45 ngày)` (`CASHBACK_SUGGEST_WINDOW_DAYS`), chưa gắn
   receipt nào → GD sớm nhất. User bấm "Xác nhận" mới ghi (`card_cashback_receipts.transaction_id`). Không có gợi ý → "Đánh dấu đã nhận"
   (receipt không GD). "Bỏ đánh dấu" xoá receipt.

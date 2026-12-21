@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { supabase } from '@/lib/supabase'
 import {
   listCashbackRules, createCashbackRule, updateCashbackRule, deleteCashbackRule, getCycleExpenses,
-  setCardCashbackCap,
+  setCardCashbackCap, listCardIdsWithCashbackRules,
 } from './cashbackRules'
 import { computeCashback } from '@/utils/cashback'
 import type { CashbackRuleInput } from '@/types/cashback'
@@ -57,6 +57,7 @@ afterAll(async () => {
 describe('cashback rules CRUD', () => {
   it('thẻ mới chưa có rule', async () => {
     expect(await listCashbackRules(cardId)).toEqual([])
+    expect(await listCardIdsWithCashbackRules()).not.toContain(cardId)
   })
 
   it('tạo rule: map đúng kiểu số, không rò string của numeric/bigint', async () => {
@@ -74,6 +75,8 @@ describe('cashback rules CRUD', () => {
   it('list: rule theo MCC trước, rule mặc định cuối cùng', async () => {
     const list = await listCashbackRules(cardId)
     expect(list.map((r) => r.mcc)).toEqual(['5812', null])
+    // 2 rule cùng thẻ -> id thẻ xuất hiện đúng 1 lần
+    expect((await listCardIdsWithCashbackRules()).filter((id) => id === cardId)).toEqual([cardId])
   })
 
   it('trùng nhóm MCC -> thông điệp riêng, kể cả hai rule mặc định (nulls not distinct)', async () => {

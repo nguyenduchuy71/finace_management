@@ -137,20 +137,20 @@ describe('invalidation: sửa giao dịch thẻ', () => {
 })
 
 describe('invalidation: rule hoàn tiền', () => {
-  it('thêm/sửa rule chỉ tải lại rule của thẻ đó', async () => {
+  it('thêm/sửa rule tải lại rule của thẻ đó + danh sách thẻ có rule', async () => {
     const add = setup(() => useSaveCashbackRule('c1'))
     await act(async () => { await add.hook.result.current.mutateAsync({ ruleId: null, values: {} as never }) })
-    expect(add.keys()).toEqual([['cashbackRules', 'c1']])
+    expect(add.keys()).toEqual([['cashbackRules', 'c1'], ['cashbackRules', 'cardIds']])
 
     const edit = setup(() => useSaveCashbackRule('c1'))
     await act(async () => { await edit.hook.result.current.mutateAsync({ ruleId: 'r1', values: {} as never }) })
-    expect(edit.keys()).toEqual([['cashbackRules', 'c1']])
+    expect(edit.keys()).toEqual([['cashbackRules', 'c1'], ['cashbackRules', 'cardIds']])
   })
 
-  it('xoá rule chỉ tải lại rule của thẻ đó', async () => {
+  it('xoá rule tải lại rule của thẻ đó + danh sách thẻ có rule', async () => {
     const { hook, keys } = setup(() => useDeleteCashbackRule('c1'))
     await act(async () => { await hook.result.current.mutateAsync('r1') })
-    expect(keys()).toEqual([['cashbackRules', 'c1']])
+    expect(keys()).toEqual([['cashbackRules', 'c1'], ['cashbackRules', 'cardIds']])
   })
 
   it('đặt trần thẻ tải lại danh sách thẻ', async () => {

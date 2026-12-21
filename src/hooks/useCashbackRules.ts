@@ -13,10 +13,19 @@ export function useCashbackRules(cardId: string) {
   })
 }
 
-/** Đổi rule làm đổi số hoàn tiền ước tính: useCycleCashback tính lại từ danh sách rule mới. */
+/** Khoá danh sách thẻ có rule (checklist mục tiêu chỉ hiện dòng hoàn tiền cho các thẻ này). */
+export const CARDS_WITH_RULES_KEY = [...QK.cashbackRules, 'cardIds'] as const
+
+/**
+ * Đổi rule làm đổi số hoàn tiền ước tính: useCycleCashback tính lại từ danh sách rule mới;
+ * thêm rule đầu tiên / xoá rule cuối cùng đổi danh sách thẻ có rule.
+ */
 function useInvalidateCashback(cardId: string) {
   const qc = useQueryClient()
-  return () => qc.invalidateQueries({ queryKey: [...QK.cashbackRules, cardId] })
+  return () => Promise.all([
+    qc.invalidateQueries({ queryKey: [...QK.cashbackRules, cardId] }),
+    qc.invalidateQueries({ queryKey: CARDS_WITH_RULES_KEY }),
+  ])
 }
 
 /** Thêm (ruleId = null) hoặc sửa một rule. */
