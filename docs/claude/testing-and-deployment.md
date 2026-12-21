@@ -38,7 +38,7 @@ Integration hộp tin seed `unparsed_messages` bằng service_role **local**: th
 `payment-fulfill.sql` (3 giai đoạn seq/setup/assert, có tranh chấp nhiều session — hướng dẫn ở đầu file). Deno: `_shared/*.test.ts`.
 
 **RLS chéo 2 user** (integration chỉ có 1 test user): `supabase/tests/card-crud-rls.sql`, `card-cashback-tiers-rls.sql`, `unparsed-accounts-rls.sql`,
-`api-keys-rls.sql`, `admin-rls.sql`, `credit-ledger-rls.sql`, `credit-security-fixes.sql`, `payment-reconcile-cron.sql` (dựng stub `net`/`vault`) chạy trên Postgres 17 tạm
+`api-keys-rls.sql`, `admin-rls.sql`, `card-spend-targets-rls.sql`, `credit-ledger-rls.sql`, `credit-security-fixes.sql`, `payment-reconcile-cron.sql` (dựng stub `net`/`vault`) chạy trên Postgres 17 tạm
 (`docker run postgres:17-alpine` + `scratch-stub.sql` giả `auth.uid()`), hướng dẫn ở đầu file. Không chạy trên stack Supabase đang dùng.
 `payment-fulfill.sql` và `admin-orders.sql` (admin xử lý đơn: `mark_paid` cộng đúng 1 lần kể cả 4 session song song) cũng có giai đoạn song song (lệnh ở đầu file).
 `credit-concurrency.sql` cần nhiều session `psql` thật chạy song song (3 giai đoạn, lệnh ở đầu file): `FOR UPDATE` của `ingest_transaction` —
@@ -99,6 +99,11 @@ không `echo` nội dung tin, không upload artifact; `llama-server` chỉ bind 
 
 Test trước deploy (CI đã chạy `deno check ../ai-worker/index.ts` + `deno test` trong job verify): SQL `ai-classifier.sql` trên scratch PG17
 (lệnh ở đầu file) và `npm run test:integration` local cho `unparsed-inbox.integration.test.ts`.
+
+## Mục tiêu cà thẻ — thứ tự deploy
+
+`supabase db push` (migration `20261221100000`) TRƯỚC khi web mới lên: web mới select `credit_cards.target_period` (mapper bắt buộc)
+và 3 bảng mới — web mới trên DB cũ làm trang thẻ lỗi. Không edge function nào đổi. Nạp dữ liệu từ sheet: phase 6 của plan (SQL 1 lần, không commit).
 
 ## Quên mật khẩu (production) — làm tay một lần
 

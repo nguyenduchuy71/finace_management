@@ -4,6 +4,10 @@ import { TransactionKindSchema } from './account'
 /** MCC: đúng 4 chữ số (khớp check `^[0-9]{4}$` ở DB). Nguồn duy nhất — dùng `.nullable()` / `.optional()` tại chỗ. */
 export const MccSchema = z.string().regex(/^\d{4}$/, 'MCC phải gồm 4 chữ số')
 
+/** Kỳ của mục tiêu cà thẻ: theo kỳ sao kê (mặc định) hoặc tháng dương lịch. Khớp check `target_period` ở DB. */
+export const TargetPeriodSchema = z.enum(['statement_cycle', 'calendar_month'])
+export type TargetPeriod = z.infer<typeof TargetPeriodSchema>
+
 export const CreditCardSchema = z.object({
   id: z.string(),
   bankName: z.string(),
@@ -19,6 +23,7 @@ export const CreditCardSchema = z.object({
   paymentDueDate: z.number().int().min(1).max(31),  // day of month: 5
   // Trần hoàn tiền tổng cho cả thẻ mỗi kỳ sao kê; null = không giới hạn (xem docs/credit-card-cashback.md)
   cashbackMonthlyCap: z.number().int().positive().nullable(),
+  targetPeriod: TargetPeriodSchema,
   lastUpdated: z.string().datetime(),
 })
 

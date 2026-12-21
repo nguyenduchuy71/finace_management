@@ -5,6 +5,7 @@ cho mỗi thẻ để xem số tiền hoàn **ước tính** của chu kỳ sao 
 
 Migration: `supabase/migrations/20261018140000_card_crud_mcc_cashback.sql` (thẻ, MCC, rule) và
 `supabase/migrations/20261019100000_cashback_tiers_card_cap.sql` (bậc thang, trần thẻ, RPC lưu rule).
+Mục tiêu cà thẻ theo kỳ (checklist, tab `?view=targets`): `card-spend-targets.md`.
 
 ## 1. Thêm / sửa / xoá thẻ
 

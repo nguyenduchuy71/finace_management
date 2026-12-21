@@ -21,6 +21,8 @@ card_cashback_rules  id, user_id, card_id → credit_cards (cascade), mcc text|N
                unique nulls not distinct (card_id, mcc)   -- rate_percent + min_cycle_spend = BẬC NỀN
 card_cashback_rule_tiers  id, user_id, rule_id → card_cashback_rules (cascade), min_spend bigint (>0),
                rate_percent numeric(5,2) 0..100, unique (rule_id, min_spend) — bậc THÊM, tối đa 5/rule
+card_spend_targets / card_target_checks / card_cashback_receipts + credit_cards.target_period — mục tiêu cà thẻ (migration
+               20261221100000): schema, RLS (cha thuộc user; receipt chỉ trỏ GD cashback của đúng thẻ) ở docs/card-spend-targets.md
 unparsed_messages  tin không ghi được: user_id NOT NULL, raw_text (thường là NFD), source, reason,
                suggested_kind (máy gợi ý: transaction|card_reminder|promo|unknown), kind (user chốt:
                normal|internal_transfer|cashback|card_reminder|promo), resolved, transaction_id → transactions
@@ -120,7 +122,8 @@ Từ migration `20261029100000` function mới **không** tự có EXECUTE cho P
 **KHÔNG thêm policy "admin bypass"** vào bảng nào: admin chỉ đi qua edge function `admin` (service role) — 1 policy admin
 sai là lộ giao dịch của mọi user, và admin theo quyết định chỉ được thấy metadata: được xem **số tiền/credit của đơn thanh toán** (metadata thanh toán, tab "Đơn thanh toán") nhưng KHÔNG số tiền/mô tả/raw_text của giao dịch ngân hàng/thẻ.
 Policy **RESTRICTIVE** `not_suspended` (`not (select is_suspended())`) trên transactions, accounts, credit_cards,
-card_cashback_rules, card_cashback_rule_tiers, unparsed_messages, api_keys, credit_ledger, credit_balances: AND với policy cũ để khoá có hiệu lực NGAY cả với
+card_cashback_rules, card_cashback_rule_tiers, unparsed_messages, api_keys, credit_ledger, credit_balances, card_spend_targets,
+card_target_checks, card_cashback_receipts: AND với policy cũ để khoá có hiệu lực NGAY cả với
 access token còn hạn (ban GoTrue chỉ chặn đăng nhập + refresh — đã kiểm: REST vẫn 200 sau ban). Bảng mới chứa dữ liệu user
 phải thêm vào danh sách này (migration 20261028100000). `user_settings` cố ý KHÔNG gắn (UI cần đọc cờ khoá).
 `transactions` insert/update kiểm thêm `card_id`/`account_id` **thuộc chính user**; `card_cashback_rules`

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { CreditCard } from './creditCard'
+import { TargetPeriodSchema, type CreditCard } from './creditCard'
 import { moneyAmountField } from './form-fields'
 
 /**
@@ -33,6 +33,8 @@ export const CardFormSchema = z.object({
   paymentDueDate: dayField('Ngày đến hạn'),
   // Để trống = 0: SMS ngân hàng không có hạn mức, DB mặc định 0.
   creditLimit: moneyAmountField('Hạn mức'),
+  // Kỳ tính mục tiêu cà thẻ (docs/credit-card-cashback.md mục 4); không ảnh hưởng hoàn tiền / chu kỳ sao kê.
+  targetPeriod: TargetPeriodSchema,
 })
 
 export type CardFormInput = z.input<typeof CardFormSchema>
@@ -47,6 +49,7 @@ export const EMPTY_CARD_FORM: CardFormInput = {
   statementDate: '',
   paymentDueDate: '',
   creditLimit: '',
+  targetPeriod: 'statement_cycle',
 }
 
 export function cardToFormInput(card: CreditCard): CardFormInput {
@@ -58,6 +61,7 @@ export function cardToFormInput(card: CreditCard): CardFormInput {
     statementDate: String(card.statementDate),
     paymentDueDate: String(card.paymentDueDate),
     creditLimit: String(card.creditLimit),
+    targetPeriod: card.targetPeriod,
   }
 }
 

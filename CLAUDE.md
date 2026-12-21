@@ -97,7 +97,7 @@ Secret AI classifier (`AI_WORKER_SECRET`, `AI_AUTOWRITE_ENABLED`, `AI_CLASSIFY_*
 /              → LandingPage (public, giới thiệu sản phẩm; đã đăng nhập → /accounts)
 /dashboard     → DashboardPage
 /accounts      → BankAccountsPage ("Giao dịch ngân hàng": ?view=inbox|recorded — hộp tin chưa phân loại / giao dịch theo TK)
-/credit-cards  → CreditCardsPage (?view=all = "Nhiều thẻ"; mặc định "Từng thẻ")
+/credit-cards  → CreditCardsPage (?view=all = "Nhiều thẻ"; ?view=targets = "Mục tiêu" cà thẻ, docs/card-spend-targets.md; mặc định "Từng thẻ")
 /settings      → SettingsPage (số dư + lịch sử credit, nạp credit MoMo/ZaloPay + lịch sử đơn, API key cho Shortcut, tên chủ TK, xoá tài khoản)
 /payment/return → PaymentReturnPage (?order=<id>; ví đưa user về; CHỈ hiển thị + poll trạng thái đơn, không bao giờ cộng credit)
 /signup        → SignupPage (public; ô đồng ý xử lý dữ liệu -> metadata privacy_policy_version)

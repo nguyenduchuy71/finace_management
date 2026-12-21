@@ -18,7 +18,7 @@ const admin = createServiceClient()
 const BANK = 'MutBank'
 const values = (overrides: Partial<CardFormValues> = {}): CardFormValues => ({
   bankName: BANK, cardName: 'Thẻ mutation test', cardNumber: '****m001', cardType: 'visa',
-  statementDate: 12, paymentDueDate: 30, creditLimit: 25000000, ...overrides,
+  statementDate: 12, paymentDueDate: 30, creditLimit: 25000000, targetPeriod: 'statement_cycle', ...overrides,
 })
 
 let userId = ''
@@ -59,7 +59,7 @@ describe('createCreditCard', () => {
     const card = await create()
     expect(card).toMatchObject({
       bankName: BANK, cardNumber: '****m001', cardType: 'visa', currency: 'VND',
-      creditLimit: 25000000, currentBalance: 0, statementDate: 12, paymentDueDate: 30,
+      creditLimit: 25000000, currentBalance: 0, statementDate: 12, paymentDueDate: 30, targetPeriod: 'statement_cycle',
     })
     expect(typeof card.creditLimit).toBe('number') // bigint không được rò ra dạng string
   })
@@ -86,9 +86,11 @@ describe('updateCreditCard', () => {
   it('sửa thẻ và trả về giá trị mới', async () => {
     const card = await create({ cardNumber: '****m005' })
     const updated = await updateCreditCard(card.id, values({
-      cardNumber: '****m005', cardName: 'Đã đổi tên', creditLimit: 99000000, statementDate: 1,
+      cardNumber: '****m005', cardName: 'Đã đổi tên', creditLimit: 99000000, statementDate: 1, targetPeriod: 'calendar_month',
     }))
-    expect(updated).toMatchObject({ id: card.id, cardName: 'Đã đổi tên', creditLimit: 99000000, statementDate: 1 })
+    expect(updated).toMatchObject({
+      id: card.id, cardName: 'Đã đổi tên', creditLimit: 99000000, statementDate: 1, targetPeriod: 'calendar_month',
+    })
   })
 
   it('sửa thẻ không tồn tại -> ApiError (không thành công im lặng)', async () => {
