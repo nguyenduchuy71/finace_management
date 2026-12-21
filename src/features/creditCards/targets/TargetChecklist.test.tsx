@@ -14,6 +14,7 @@ vi.mock('@/services/spend-target-period-state', () => ({
   setCashbackReceipt: vi.fn(), clearCashbackReceipt: vi.fn(),
 }))
 vi.mock('@/services/card-period-activity', () => ({ getCardsPeriodActivity: vi.fn() }))
+vi.mock('@/services/cashbackRules', () => ({ listCardIdsWithCashbackRules: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 import { toast } from 'sonner'
@@ -23,6 +24,7 @@ import {
   listTargetChecks, listCashbackReceipts, setCashbackReceipt, clearCashbackReceipt,
 } from '@/services/spend-target-period-state'
 import { getCardsPeriodActivity } from '@/services/card-period-activity'
+import { listCardIdsWithCashbackRules } from '@/services/cashbackRules'
 import { mockCreditCards } from '@/test/fixtures/creditCards'
 import type { CreditCard, CreditCardTransaction } from '@/types/creditCard'
 import type { SpendTarget } from '@/types/spend-target'
@@ -56,6 +58,7 @@ beforeEach(() => {
   vi.mocked(listTargetChecks).mockResolvedValue([])
   vi.mocked(listCashbackReceipts).mockResolvedValue([])
   vi.mocked(getCardsPeriodActivity).mockResolvedValue([cashbackTx])
+  vi.mocked(listCardIdsWithCashbackRules).mockResolvedValue(['A', 'B', 'C'])
   vi.mocked(setCashbackReceipt).mockResolvedValue()
   vi.mocked(clearCashbackReceipt).mockResolvedValue()
 })
@@ -70,6 +73,15 @@ describe('TargetChecklist (mount thật)', () => {
     expect(screen.queryByText('Thẻ C')).not.toBeInTheDocument()
     expect(screen.getByText('1 thẻ chưa có mục tiêu.')).toBeInTheDocument()
     expect(within(group('Thẻ B')).getByText(/Theo tháng/)).toBeInTheDocument()
+  })
+
+  it('thẻ chưa có rule hoàn tiền: không hiện dòng hoàn tiền, không đếm vào header', async () => {
+    vi.mocked(listCardIdsWithCashbackRules).mockResolvedValue(['A'])
+    renderChecklist()
+    expect(await screen.findByText(/thẻ chưa nhận hoàn tiền/)).toHaveTextContent('1 thẻ chưa nhận hoàn tiền')
+    expect(within(group('Thẻ A')).getByText(/Có khoản hoàn/)).toBeInTheDocument()
+    expect(within(group('Thẻ B')).queryByText(/Hoàn tiền kỳ trước/)).not.toBeInTheDocument()
+    expect(within(group('Thẻ B')).queryByRole('button', { name: /hoàn tiền/ })).not.toBeInTheDocument()
   })
 
   it('gợi ý hoàn tiền: Xác nhận gửi đúng GD và khoá kỳ TRƯỚC', async () => {

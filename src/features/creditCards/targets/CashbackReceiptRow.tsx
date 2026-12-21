@@ -2,14 +2,14 @@ import { Button } from '@/components/ui/button'
 import { useSetCashbackReceipt } from '@/hooks/useTargetPeriodState'
 import { formatDisplayDate } from '@/utils/dates'
 import { formatVND } from '@/utils/currency'
-import type { CardChecklist } from '@/utils/spend-target-progress'
+import type { CardCashbackState, CardChecklist } from '@/utils/spend-target-progress'
 
 /**
  * Hoàn tiền của kỳ TRƯỚC: đã nhận (bỏ đánh dấu được) · có GD hoàn tiền gợi ý (xác nhận 1 chạm) · chưa nhận (tick tay).
  * Chỉ ghi khi user bấm; RLS chặn gắn GD không phải hoàn tiền của đúng thẻ.
  */
-export function CashbackReceiptRow({ entry }: { entry: CardChecklist }) {
-  const { card, cashback: { previousPeriod, receipt, receiptTx, suggestion } } = entry
+export function CashbackReceiptRow({ entry: { card }, cashback }: { entry: CardChecklist; cashback: CardCashbackState }) {
+  const { previousPeriod, receipt, receiptTx, suggestion } = cashback
   const mutation = useSetCashbackReceipt()
   const base = { cardId: card.id, periodStart: previousPeriod.key }
   const busy = mutation.isPending

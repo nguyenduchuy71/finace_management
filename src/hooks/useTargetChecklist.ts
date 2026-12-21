@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import type { CreditCard } from '@/types/creditCard'
 import { getCardsPeriodActivity } from '@/services/card-period-activity'
+import { listCardIdsWithCashbackRules } from '@/services/cashbackRules'
 import { toVietnamDate } from '@/utils/dates'
 import { previousTargetPeriod, targetPeriod } from '@/utils/spend-target-period'
 import { buildCardChecklist } from '@/utils/spend-target-progress'
@@ -10,6 +11,7 @@ import { useCreditCards } from './useCreditCards'
 import { useSpendTargets } from './useSpendTargets'
 import { useTargetChecks, useCashbackReceipts } from './useTargetPeriodState'
 import { useNow } from './useNow'
+import { CARDS_WITH_RULES_KEY } from './useCashbackRules'
 import { QK } from './query-keys'
 
 const RECEIPT_LOOKBACK_MS = 62 * 86_400_000
@@ -55,18 +57,24 @@ export function useTargetChecklist() {
     queryFn: () => getCardsPeriodActivity(rangeKey[0], rangeKey[1]),
     enabled: range !== null,
   })
+  const ruleCards = useQuery({
+    queryKey: CARDS_WITH_RULES_KEY,
+    queryFn: listCardIdsWithCashbackRules,
+    select: (ids) => new Set(ids),
+    enabled: range !== null,
+  })
 
   const checklist = useMemo(() => {
     if (!targets.data || !cards.data) return null
     if (cardsWithTargets.length === 0) return []
-    if (!checks.data || !receipts.data || !activity.data) return null
+    if (!checks.data || !receipts.data || !activity.data || !ruleCards.data) return null
     return buildCardChecklist({
       cards: cardsWithTargets, targets: targets.data, checks: checks.data,
-      receipts: receipts.data, txs: activity.data, nowISO,
+      receipts: receipts.data, txs: activity.data, cardIdsWithRules: ruleCards.data, nowISO,
     })
-  }, [cards.data, targets.data, cardsWithTargets, checks.data, receipts.data, activity.data, nowISO])
+  }, [cards.data, targets.data, cardsWithTargets, checks.data, receipts.data, activity.data, ruleCards.data, nowISO])
 
-  const queries = [cards, targets, checks, receipts, activity]
+  const queries = [cards, targets, checks, receipts, activity, ruleCards]
   return {
     /** null khi đang tải (hoặc lỗi); [] khi chưa thẻ nào có mục tiêu. */
     checklist,

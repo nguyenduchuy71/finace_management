@@ -37,7 +37,8 @@ export interface CardChecklist {
   rows: TargetProgress[]
   /** GD chi trong kỳ chưa gán MCC (chỉ đếm khi thẻ có mục tiêu MCC) — gợi ý user gán để tính đúng. */
   unassignedMccCount: number
-  cashback: CardCashbackState
+  /** null khi thẻ chưa có rule hoàn tiền nào: không có gì để chờ nhận, không hiện dòng / không đếm. */
+  cashback: CardCashbackState | null
   /** Mọi mục tiêu đã xong hoặc "Không cà". */
   settled: boolean
 }
@@ -101,12 +102,25 @@ export function suggestCashbackReceipt(
   return best
 }
 
+function cashbackState(
+  card: CreditCard, receipts: readonly CashbackReceipt[], txs: readonly CreditCardTransaction[],
+  usedTxIds: ReadonlySet<string>, nowISO: string,
+): CardCashbackState {
+  const previousPeriod = previousTargetPeriod(card, nowISO)
+  const receipt = receipts.find((r) => r.cardId === card.id && r.periodStart === previousPeriod.key) ?? null
+  const receiptTx = receipt?.transactionId ? txs.find((tx) => tx.id === receipt.transactionId) ?? null : null
+  const suggestion = receipt ? null : suggestCashbackReceipt(card.id, previousPeriod, txs, usedTxIds)
+  return { previousPeriod, receipt, receiptTx, suggestion }
+}
+
 export interface ChecklistInput {
   cards: readonly CreditCard[]
   targets: readonly SpendTarget[]
   checks: readonly TargetCheck[]
   receipts: readonly CashbackReceipt[]
   txs: readonly CreditCardTransaction[]
+  /** Thẻ có ít nhất một rule hoàn tiền. */
+  cardIdsWithRules: ReadonlySet<string>
   nowISO: string
 }
 
@@ -114,7 +128,7 @@ export interface ChecklistInput {
  * Checklist mọi thẻ CÓ mục tiêu: thẻ còn mục chưa xong trước, hạn gần trước; thẻ đã xong hết xuống cuối.
  * Dòng trong thẻ giữ thứ tự của mục tiêu (`sort`, rồi nhãn) để tick không làm nhảy dòng.
  */
-export function buildCardChecklist({ cards, targets, checks, receipts, txs, nowISO }: ChecklistInput): CardChecklist[] {
+export function buildCardChecklist({ cards, targets, checks, receipts, txs, cardIdsWithRules, nowISO }: ChecklistInput): CardChecklist[] {
   const overrides = new Map(checks.map((c) => [`${c.targetId}|${c.periodStart}`, c.status]))
   const usedTxIds = new Set(receipts.flatMap((r) => (r.transactionId ? [r.transactionId] : [])))
   const result: CardChecklist[] = []
@@ -129,14 +143,9 @@ export function buildCardChecklist({ cards, targets, checks, receipts, txs, nowI
     const hasAuto = rows.some((r) => r.auto)
     const unassignedMccCount = hasAuto ? txs.filter((tx) => !tx.mcc && isPeriodExpense(tx, card.id, period)).length : 0
 
-    const previousPeriod = previousTargetPeriod(card, nowISO)
-    const receipt = receipts.find((r) => r.cardId === card.id && r.periodStart === previousPeriod.key) ?? null
-    const receiptTx = receipt?.transactionId ? txs.find((tx) => tx.id === receipt.transactionId) ?? null : null
-    const suggestion = receipt ? null : suggestCashbackReceipt(card.id, previousPeriod, txs, usedTxIds)
-
     result.push({
       card, period, rows, unassignedMccCount,
-      cashback: { previousPeriod, receipt, receiptTx, suggestion },
+      cashback: cardIdsWithRules.has(card.id) ? cashbackState(card, receipts, txs, usedTxIds, nowISO) : null,
       settled: rows.every((r) => r.status !== 'pending'),
     })
   }
@@ -158,6 +167,6 @@ export function summarizeChecklist(list: readonly CardChecklist[]) {
     dueSoon: list
       .filter((c) => c.period.daysUntilClose <= DUE_SOON_DAYS)
       .reduce((n, c) => n + c.rows.filter((r) => r.status === 'pending').length, 0),
-    cashbackPending: list.filter((c) => c.cashback.receipt === null).length,
+    cashbackPending: list.filter((c) => c.cashback !== null && c.cashback.receipt === null).length,
   }
 }
