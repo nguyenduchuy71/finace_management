@@ -12,6 +12,7 @@ const valid: CardFormInput = {
   statementDate: '5',
   paymentDueDate: '25',
   creditLimit: '50.000.000',
+  targetPeriod: 'statement_cycle',
 }
 
 describe('CARD_NUMBER_PATTERN', () => {
@@ -34,7 +35,7 @@ describe('validateCardForm', () => {
     if (r.ok) {
       expect(r.values).toEqual({
         bankName: 'LPBank', cardName: 'LPBank Visa', cardNumber: '****x265', cardType: 'visa',
-        statementDate: 5, paymentDueDate: 25, creditLimit: 50000000,
+        statementDate: 5, paymentDueDate: 25, creditLimit: 50000000, targetPeriod: 'statement_cycle',
       })
     }
   })

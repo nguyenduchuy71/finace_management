@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { CreditCardSelector } from '@/features/creditCards/CreditCardSelector'
 import { CreditCardTransactionList } from '@/features/creditCards/CreditCardTransactionList'
 import { BillingCycleInfoCard } from '@/features/creditCards/BillingCycleInfoCard'
+import { SpendTargetsSection } from '@/features/creditCards/targets/SpendTargetsSection'
 import { CardFormDialog } from '@/features/creditCards/CardFormDialog'
 import { DeleteCardDialog } from '@/features/creditCards/DeleteCardDialog'
 import { FilterBar } from '@/components/filters/FilterBar'
@@ -93,6 +94,7 @@ export function CreditCardsPage() {
               )}
             />
             {card && <BillingCycleInfoCard card={card} />}
+            {card && <SpendTargetsSection card={card} />}
             <FilterBar />
             <CreditCardTransactionList />
           </TabsContent>

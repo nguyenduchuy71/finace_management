@@ -87,7 +87,7 @@ describe('CardFormDialog — thêm thẻ', () => {
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
     expect(createCreditCard).toHaveBeenCalledWith({
       bankName: 'LPBank', cardName: 'LPBank Visa', cardNumber: '****x265', cardType: 'visa',
-      statementDate: 5, paymentDueDate: 25, creditLimit: 50000000,
+      statementDate: 5, paymentDueDate: 25, creditLimit: 50000000, targetPeriod: 'statement_cycle',
     })
     expect(useFilterStore.getState().cardId).toBe('new-card')
   })
@@ -217,6 +217,18 @@ describe('CardFormDialog — sửa thẻ', () => {
       cardName: 'SHB Platinum', statementDate: 9, paymentDueDate: 29, creditLimit: 12000000,
     }))
     expect(createCreditCard).not.toHaveBeenCalled()
+  })
+
+  it('kỳ mục tiêu: giữ giá trị cũ khi không đổi, gửi giá trị mới khi đổi', async () => {
+    const u = userEvent.setup()
+    vi.mocked(updateCreditCard).mockResolvedValue(existing)
+    const { onOpenChange } = renderDialog({ ...existing, targetPeriod: 'calendar_month' })
+    expect(screen.getByLabelText('Kỳ mục tiêu cà')).toHaveValue('calendar_month')
+
+    setField('Kỳ mục tiêu cà', 'statement_cycle')
+    await u.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(updateCreditCard).toHaveBeenCalledWith('card-1', expect.objectContaining({ targetPeriod: 'statement_cycle' }))
   })
 
   // Chỉ ngân hàng + số thẻ ảnh hưởng việc gắn giao dịch.

@@ -26,6 +26,7 @@ vi.mock('@/features/creditCards/CreditCardSelector', () => ({
 }))
 vi.mock('@/features/creditCards/CreditCardTransactionList', () => ({ CreditCardTransactionList: () => <div>tx-list</div> }))
 vi.mock('@/features/creditCards/BillingCycleInfoCard', () => ({ BillingCycleInfoCard: () => <div>cycle-info</div> }))
+vi.mock('@/features/creditCards/targets/SpendTargetsSection', () => ({ SpendTargetsSection: () => <div>spend-targets</div> }))
 vi.mock('@/components/filters/FilterBar', () => ({
   FilterBar: ({ showExport = true }: { showExport?: boolean }) => <div>filter-bar{showExport ? '' : ' (không xuất)'}</div>,
 }))

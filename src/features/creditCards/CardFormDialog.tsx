@@ -12,10 +12,15 @@ import {
   EMPTY_CARD_FORM, cardToFormInput, validateCardForm,
   type CardFormErrors, type CardFormInput,
 } from '@/types/credit-card-form'
-import type { CreditCard } from '@/types/creditCard'
+import type { CreditCard, TargetPeriod } from '@/types/creditCard'
 import { CARD_TYPE_LABEL, KNOWN_BANK_NAMES, canonicalBankName } from './bank-branding'
 import { getErrorMessage } from '@/services/api-errors'
 import { useDialogBusyGuard } from '@/hooks/useDialogBusyGuard'
+
+const TARGET_PERIOD_LABEL: Record<TargetPeriod, string> = {
+  statement_cycle: 'Theo kỳ sao kê',
+  calendar_month: 'Theo tháng dương lịch',
+}
 
 interface CardFormDialogProps {
   open: boolean
@@ -32,6 +37,7 @@ const FIELD_ID: Record<keyof CardFormInput, string> = {
   statementDate: 'card-statement',
   paymentDueDate: 'card-due',
   creditLimit: 'card-limit',
+  targetPeriod: 'card-target-period',
 }
 
 /**
@@ -124,6 +130,16 @@ function CardFormBody({ card, onDone, setBusy }: {
           hint="Có thể để trống (tính là 0)"
         >
           <Input {...fieldProps('creditLimit')} inputMode="numeric" placeholder="50.000.000" />
+        </FormField>
+        <FormField
+          id="card-target-period" label="Kỳ mục tiêu cà" error={errors.targetPeriod}
+          hint="Hạn của mục tiêu chi tiêu: cuối kỳ sao kê hoặc cuối tháng"
+        >
+          <NativeSelect {...fieldProps('targetPeriod')}>
+            {Object.entries(TARGET_PERIOD_LABEL).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </NativeSelect>
         </FormField>
       </div>
 

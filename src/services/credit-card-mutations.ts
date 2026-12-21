@@ -13,6 +13,7 @@ function toRow(v: CardFormValues) {
     statement_date: v.statementDate,
     payment_due_date: v.paymentDueDate,
     credit_limit: v.creditLimit,
+    target_period: v.targetPeriod,
   }
 }
 
