@@ -15,7 +15,7 @@ hết credit → tin giữ (`reason = no_credit`, kèm `parsed_payload`) và tr�
 chủ app `unlimited` không bị trừ/giữ (cả đường legacy `x-shortcut-secret`, vì cùng RPC);
 chống trùng kiểm cả `transactions` lẫn `unparsed_messages`;
 không khớp → `unparsed_messages` kèm `source`, `reason`, `user_id`, `suggested_kind` (`classify-unparsed.ts`, ưu tiên recall:
-giao dịch thật không bao giờ bị gắn promo). Tin gợi ý `promo` chưa đụng tới **tự xoá sau 7 ngày** (`unparsed-retention.ts`, gọi từ
+giao dịch thật không bao giờ bị gắn promo; `promo` gồm cả thông báo dịch vụ — bảo trì, cảnh báo lừa đảo, Apple Pay, xác thực, khảo sát, giao dịch bị từ chối — và nhắc hoá đơn điện/nước; `card_reminder` chỉ cho sao kê/hạn thanh toán thẻ tín dụng; push Apple Wallet "<ngân hàng> 55.000 ₫" là `transaction` gợi ý, có thể trùng tin ngân hàng). Tin gợi ý `promo` chưa đụng tới **tự xoá sau 7 ngày** (`unparsed-retention.ts`, gọi từ
 `saveUnparsed` — production chưa bật `pg_cron`). `ingest.ts` (parse/resolve FK) + `credit-ingest.ts` (ghi + trừ credit) dùng chung với `backfill-unparsed.ts`
 (chạy tay, dry-run mặc định; ghi qua cùng RPC nên cũng trừ credit, hết credit thì tin giữ nguyên trong hộp, xoá giao dịch do lostRace thì xoá + hoàn credit NGUYÊN TỬ qua RPC `discard_backfilled_tx`, chạy lại an toàn).
 TK/thẻ bị xoá giữa `resolveRefs` và RPC (`P0002`/`23503`): `ingestParsed` trả `no_account` → tin vào hộp tin (`persist.ts`), không 500. Parser nhận `now` = thời điểm nhận tin cho tin không ghi ngày/năm.
