@@ -4,13 +4,9 @@ import { Input } from '@/components/ui/input'
 import { useListboxKeyboard } from '@/hooks/useListboxKeyboard'
 import { cn } from '@/lib/utils'
 import type { CreditCard } from '@/types/creditCard'
+import { matchesCardQuery } from '@/utils/card-search'
 import { BankLogo } from './BankLogo'
 import { CARD_TYPE_LABEL } from './bank-branding'
-
-/** Bỏ dấu tiếng Việt để gõ "the tin dung" vẫn tìm ra "Thẻ tín dụng". */
-function normalize(s: string): string {
-  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-}
 
 interface CardSearchListboxProps {
   id: string
@@ -28,15 +24,10 @@ interface CardSearchListboxProps {
 export function CardSearchListbox({ id, cards, selectedIds, onPick, multiple = false }: CardSearchListboxProps) {
   const [query, setQuery] = useState('')
 
-  const filtered = useMemo(() => {
-    const q = normalize(query.trim())
-    if (!q) return cards
-    return cards.filter((c) =>
-      normalize(c.cardName).includes(q) ||
-      normalize(c.bankName).includes(q) ||
-      c.cardNumber.includes(q)
-    )
-  }, [cards, query])
+  const filtered = useMemo(
+    () => (query.trim() ? cards.filter((c) => matchesCardQuery(c, query)) : cards),
+    [cards, query],
+  )
 
   const { activeIndex, setActiveIndex, listRef, onKeyDown } = useListboxKeyboard(
     filtered.length,
