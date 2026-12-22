@@ -8,6 +8,10 @@ describe('normalizeSearchText', () => {
     expect(normalizeSearchText('Thẻ Tín Dụng')).toBe('the tin dung')
   })
 
+  it('đổi Đ/đ thành d (NFD không tách được)', () => {
+    expect(normalizeSearchText('Đông Á đ')).toBe('dong a d')
+  })
+
   it('nhận cả chuỗi NFD (iOS gửi NFD)', () => {
     expect(normalizeSearchText('Thẻ'.normalize('NFD'))).toBe('the')
   })
@@ -20,6 +24,10 @@ describe('matchesCardQuery', () => {
 
   it('tên ngân hàng không phân biệt hoa thường', () => {
     expect(matchesCardQuery(card, 'vpb')).toBe(true)
+  })
+
+  it('tên có Đ gõ không dấu vẫn khớp', () => {
+    expect(matchesCardQuery({ ...card, cardName: 'Thẻ Đông Á' }, 'dong a')).toBe(true)
   })
 
   it('4 số cuối của số thẻ', () => {

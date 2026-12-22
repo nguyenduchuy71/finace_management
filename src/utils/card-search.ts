@@ -1,8 +1,11 @@
 import type { CreditCard } from '@/types/creditCard'
 
-/** Bỏ dấu tiếng Việt + chữ thường: gõ "the tin dung" vẫn khớp "Thẻ tín dụng". */
+/**
+ * Bỏ dấu tiếng Việt + chữ thường: gõ "the tin dung" vẫn khớp "Thẻ tín dụng".
+ * Đ/đ là chữ riêng (NFD không tách dấu) nên phải đổi tay sang d: "dong a" khớp "Đông Á".
+ */
 export function normalizeSearchText(s: string): string {
-  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
 }
 
 type SearchableCard = Pick<CreditCard, 'cardName' | 'bankName' | 'cardNumber'>
