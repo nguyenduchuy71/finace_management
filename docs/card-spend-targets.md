@@ -56,7 +56,11 @@ card_cashback_receipts   id, user_id, card_id → credit_cards (cascade), period
 | Services | `spend-targets.ts` (CRUD mục tiêu), `spend-target-period-state.ts` (override + receipt), `card-period-activity.ts` (GD mọi thẻ trong khoảng) |
 | Utils | `spend-target-period.ts`, `spend-target-progress.ts` (`computeTargetProgress`, `suggestCashbackReceipt`, `buildCardChecklist`, `summarizeChecklist`) |
 | Hooks | `useSpendTargets`, `useTargetPeriodState`, `useTargetChecklist` (ghép thẻ + mục tiêu + override + receipt + GD, đọc `useNow`) |
-| UI | `features/creditCards/targets/*`: `SpendTargetsSection` (tab "Từng thẻ", dưới khối chu kỳ), `SpendTargetsEditorDialog` + `SpendTargetForm`, `TargetChecklist` (tab `?view=targets`) |
+| UI | `features/creditCards/targets/*`: `SpendTargetsSection` (tab "Từng thẻ", dưới khối chu kỳ), `SpendTargetsEditorDialog` + `SpendTargetForm`, `TargetChecklist` (tab `?view=targets`) + `TargetChecklistSearch` |
+
+**Tìm thẻ ở tab Mục tiêu:** ô tìm lọc `checklist` ở client bằng `matchesCardQuery` (`utils/card-search.ts`, cùng luật với ô chọn thẻ:
+tên thẻ / ngân hàng không dấu, 4 số cuối). State cục bộ (không URL/store). Tóm tắt tính theo danh sách ĐÃ LỌC; hint "n thẻ chưa có mục tiêu"
+theo tổng. Không khớp → thông báo riêng + "Xoá tìm kiếm", không dùng EmptyState "Chưa có mục tiêu".
 
 **Query key:** GD kỳ dùng `['cardCycleExpenses', 'targets', from, to]` — KHÔNG đặt dưới `creditCardTransactions`
 (`useUpdateTransactionMcc` patch mọi cache đó theo dạng infinite `pages`, cache thường sẽ vỡ). Nhờ chung tiền tố `cardCycleExpenses`,
