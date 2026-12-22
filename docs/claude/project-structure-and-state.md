@@ -17,7 +17,7 @@ src/
 │   │                    #   MccPicker (chọn MCC có tìm kiếm), EditCardTransactionDialog,
 │   │                    #   CashbackSummary / CashbackRulesEditor / CashbackRuleForm, BankLogo
 │   │                    #   targets/: mục tiêu cà thẻ — SpendTargetsSection ("Từng thẻ"), SpendTargetsEditorDialog + SpendTargetForm,
-│   │                    #   TargetChecklist (?view=targets) + CardTargetGroup / CashbackReceiptRow / TargetProgressRow (docs/card-spend-targets.md)
+│   │                    #   TargetChecklist (?view=targets, ô tìm TargetChecklistSearch) + CardTargetGroup / CashbackReceiptRow / TargetProgressRow (docs/card-spend-targets.md)
 │   ├── dashboard/       # StatCard, NetCashFlowCard, CategoryChart, DashboardDatePicker, BudgetProgressSection (bố cục bento)
 │   ├── chatbot/         # TẮT 2026-11-29: AppShell không mount ChatButton/ChatPanel; code còn lại, chưa xoá (ChatPanel, ChatMessage, ChatInput,
 │   │                    #   ChatSettings, ChatButton, chat-context, useChatApi, regenerate-registry, ConversationStarters)
@@ -69,7 +69,8 @@ src/
 │                        #   mcc-search), cashback, cashflow, category-colors,
 │                        #   cycle-progress, group-by-day, budget-level (ngưỡng 80/100%),
 │                        #   dashboard-periods (preset kỳ theo lịch VN, isWholeCalendarMonth), date-range-selection,
-│                        #   ai-draft (isDraftConfirmable, draftToResolve, draftToForm: nháp AI → payload/form resolve)
+│                        #   ai-draft (isDraftConfirmable, draftToResolve, draftToForm: nháp AI → payload/form resolve),
+│                        #   card-search (matchesCardQuery: tìm thẻ không dấu — ô chọn thẻ + tab Mục tiêu)
 ├── test/                # fixtures/, integration-setup.ts
 └── lib/utils.ts         # cn() = clsx + twMerge
 ```

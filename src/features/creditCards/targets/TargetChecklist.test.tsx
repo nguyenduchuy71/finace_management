@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import React from 'react'
@@ -145,5 +145,66 @@ describe('TargetChecklist (mount thật)', () => {
     renderChecklist()
     expect(await screen.findByText('Không tải được mục tiêu')).toBeInTheDocument()
     expect(screen.queryByText('Chưa có mục tiêu cà thẻ nào')).not.toBeInTheDocument()
+    expect(screen.queryByRole('searchbox', { name: 'Tìm thẻ' })).not.toBeInTheDocument()
+  })
+})
+
+describe('TargetChecklist — tìm thẻ', () => {
+  const search = async () => screen.findByRole('searchbox', { name: 'Tìm thẻ' })
+
+  it('gõ tên thẻ không dấu: chỉ còn thẻ khớp, tóm tắt tính theo danh sách đã lọc', async () => {
+    renderChecklist()
+    fireEvent.change(await search(), { target: { value: 'the a' } })
+    expect(screen.getByText('Thẻ A')).toBeInTheDocument()
+    expect(screen.queryByText('Thẻ B')).not.toBeInTheDocument()
+    expect(screen.getByText(/Đang hiện/)).toHaveTextContent('Đang hiện 1/2 thẻ')
+    expect(screen.getByText(/mục xong/)).toHaveTextContent('0/1 mục xong')
+    expect(screen.getByText(/thẻ chưa nhận hoàn tiền/)).toHaveTextContent('1 thẻ chưa nhận hoàn tiền')
+    // Hint theo tổng, không theo bộ lọc
+    expect(screen.getByText('1 thẻ chưa có mục tiêu.')).toBeInTheDocument()
+  })
+
+  it('khớp 4 số cuối và tên ngân hàng', async () => {
+    renderChecklist()
+    fireEvent.change(await search(), { target: { value: '3456' } })
+    expect(screen.getByText('Thẻ B')).toBeInTheDocument()
+    expect(screen.queryByText('Thẻ A')).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Tìm thẻ' }), { target: { value: 'techcom' } })
+    expect(screen.getByText('Thẻ A')).toBeInTheDocument()
+    expect(screen.queryByText('Thẻ B')).not.toBeInTheDocument()
+  })
+
+  it('không khớp: thông báo riêng (không phải EmptyState chưa có mục tiêu), Xoá tìm kiếm khôi phục', async () => {
+    const u = userEvent.setup()
+    renderChecklist()
+    fireEvent.change(await search(), { target: { value: 'sacombank' } })
+    expect(screen.getByText('Không có thẻ khớp “sacombank”')).toBeInTheDocument()
+    expect(screen.queryByText('Chưa có mục tiêu cà thẻ nào')).not.toBeInTheDocument()
+    expect(screen.queryByText(/mục xong/)).not.toBeInTheDocument()
+
+    await u.click(screen.getByRole('button', { name: 'Xoá tìm kiếm' }))
+    expect(screen.getByText('Thẻ A')).toBeInTheDocument()
+    expect(screen.getByText('Thẻ B')).toBeInTheDocument()
+    expect(screen.queryByText(/Đang hiện/)).not.toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: 'Tìm thẻ' })).toHaveValue('')
+  })
+
+  it('nút xoá trong ô tìm: xoá query và giữ focus ở ô tìm', async () => {
+    const u = userEvent.setup()
+    renderChecklist()
+    const box = await search()
+    fireEvent.change(box, { target: { value: 'the a' } })
+    await u.click(screen.getByRole('button', { name: 'Xoá nội dung ô tìm' }))
+    expect(box).toHaveValue('')
+    expect(box).toHaveFocus()
+    expect(screen.getByText('Thẻ B')).toBeInTheDocument()
+  })
+
+  it('chưa có mục tiêu nào: không hiện ô tìm', async () => {
+    vi.mocked(listSpendTargets).mockResolvedValue([])
+    renderChecklist()
+    await screen.findByText('Chưa có mục tiêu cà thẻ nào')
+    expect(screen.queryByRole('searchbox', { name: 'Tìm thẻ' })).not.toBeInTheDocument()
   })
 })
